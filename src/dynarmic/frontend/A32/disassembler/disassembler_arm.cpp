@@ -804,7 +804,7 @@ public:
         return fmt::format("ldmib{} {}{}, {{{}}}", CondToString(cond), n, W ? "!" : "", RegListToString(list));
     }
     std::string arm_LDM_usr() { return "ice"; }
-    std::string arm_LDM_eret() { return "ice"; }
+    std::string arm_LDM_eret(Cond, bool, bool, bool, Reg, RegList) { return "ldm_eret"; }
     std::string arm_STM(Cond cond, bool W, Reg n, RegList list) {
         return fmt::format("stm{} {}{}, {{{}}}", CondToString(cond), n, W ? "!" : "", RegListToString(list));
     }
@@ -1206,30 +1206,32 @@ public:
     }
 
     // Status register access instructions
-    std::string arm_CPS() { return "ice"; }
-    std::string arm_MRS(Cond cond, Reg d) {
-        return fmt::format("mrs{} {}, apsr", CondToString(cond), d);
+    std::string arm_CPS(Imm<2>, bool, bool, bool, bool, Imm<5>) { return "cps"; }
+    std::string arm_MRS(Cond cond, bool R, Reg d) {
+        return fmt::format("mrs{} {}, {}", CondToString(cond), d, R ? "spsr" : "apsr");
     }
-    std::string arm_MSR_imm(Cond cond, unsigned mask, int rotate, Imm<8> imm8) {
+    std::string arm_MSR_imm(Cond cond, bool R, unsigned mask, int rotate, Imm<8> imm8) {
         const bool write_c = mcl::bit::get_bit<0>(mask);
         const bool write_x = mcl::bit::get_bit<1>(mask);
         const bool write_s = mcl::bit::get_bit<2>(mask);
         const bool write_f = mcl::bit::get_bit<3>(mask);
-        return fmt::format("msr{} cpsr_{}{}{}{}, #{}",
+        return fmt::format("msr{} {}_{}{}{}{}, #{}",
                            CondToString(cond),
+                           R ? "spsr" : "cpsr",
                            write_c ? "c" : "",
                            write_x ? "x" : "",
                            write_s ? "s" : "",
                            write_f ? "f" : "",
                            ArmExpandImm(rotate, imm8));
     }
-    std::string arm_MSR_reg(Cond cond, unsigned mask, Reg n) {
+    std::string arm_MSR_reg(Cond cond, bool R, unsigned mask, Reg n) {
         const bool write_c = mcl::bit::get_bit<0>(mask);
         const bool write_x = mcl::bit::get_bit<1>(mask);
         const bool write_s = mcl::bit::get_bit<2>(mask);
         const bool write_f = mcl::bit::get_bit<3>(mask);
-        return fmt::format("msr{} cpsr_{}{}{}{}, {}",
+        return fmt::format("msr{} {}_{}{}{}{}, {}",
                            CondToString(cond),
+                           R ? "spsr" : "cpsr",
                            write_c ? "c" : "",
                            write_x ? "x" : "",
                            write_s ? "s" : "",
@@ -1479,15 +1481,15 @@ public:
         return fmt::format("vcvt{}.{}.{} {}, {}", "anpm"[rm], U ? "u32" : "s32", sz ? "f64" : "f32", FPRegStr(false, Vd, D), FPRegStr(sz, Vm, M));
     }
 
-    std::string vfp_VMSR(Cond cond, Reg t) {
-        return fmt::format("vmsr{} fpscr, {}", CondToString(cond), t);
+    std::string vfp_VMSR(Cond cond, size_t r, Reg t) {
+        return fmt::format("vmsr{} reg{}, {}", CondToString(cond), r, t);
     }
 
-    std::string vfp_VMRS(Cond cond, Reg t) {
+    std::string vfp_VMRS(Cond cond, size_t r, Reg t) {
         if (t == Reg::R15) {
-            return fmt::format("vmrs{} apsr_nzcv, fpscr", CondToString(cond));
+            return fmt::format("vmrs{} apsr_nzcv, reg{}", CondToString(cond), r);
         } else {
-            return fmt::format("vmrs{} {}, fpscr", CondToString(cond), t);
+            return fmt::format("vmrs{} {}, reg{}", CondToString(cond), t, r);
         }
     }
 

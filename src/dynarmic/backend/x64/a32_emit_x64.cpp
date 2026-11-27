@@ -426,6 +426,18 @@ void A32EmitX64::EmitA32GetCpsr(A32EmitContext& ctx, IR::Inst* inst) {
     ctx.reg_alloc.DefineValue(inst, result);
 }
 
+void A32EmitX64::EmitA32GetSpsr(A32EmitContext& ctx, IR::Inst* inst) {
+    const Xbyak::Reg32 result = ctx.reg_alloc.ScratchGpr().cvt32();
+    code.mov(result, dword[r15 + offsetof(A32JitState, spsr)]);
+    ctx.reg_alloc.DefineValue(inst, result);
+}
+
+void A32EmitX64::EmitA32SetSpsr(A32EmitContext& ctx, IR::Inst* inst) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    const Xbyak::Reg32 spsr = ctx.reg_alloc.UseGpr(args[0]).cvt32();
+    code.mov(dword[r15 + offsetof(A32JitState, spsr)], spsr);
+}
+
 void A32EmitX64::EmitA32SetCpsr(A32EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
 

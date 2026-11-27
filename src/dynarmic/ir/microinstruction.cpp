@@ -192,6 +192,7 @@ bool Inst::WritesToCPSR() const {
 
 bool Inst::WritesToSystemRegister() const {
     switch (op) {
+    case Opcode::A32SetSpsr:
     case Opcode::A64SetTPIDR:
         return true;
     default:

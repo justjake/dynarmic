@@ -869,8 +869,53 @@ bool TranslatorVisitor::arm_LDM_usr() {
     return InterpretThisInstruction();
 }
 
-bool TranslatorVisitor::arm_LDM_eret() {
-    return InterpretThisInstruction();
+bool TranslatorVisitor::arm_LDM_eret(Cond cond, bool P, bool U, bool W, Reg n, RegList list) {
+    if (n == Reg::PC || mcl::bit::count_ones(list) < 1) {
+        return UnpredictableInstruction();
+    }
+    if (W && mcl::bit::get_bit(static_cast<size_t>(n), list)) {
+        return UnpredictableInstruction();
+    }
+    if (!mcl::bit::get_bit<15>(list)) {
+        return InterpretThisInstruction();
+    }
+
+    if (!ArmConditionPassed(cond)) {
+        return true;
+    }
+
+    const u32 count = static_cast<u32>(mcl::bit::count_ones(list));
+    IR::U32 start_address;
+    IR::U32 writeback_address;
+    if (!P && U) {
+        start_address = ir.GetRegister(n);
+        writeback_address = ir.Add(start_address, ir.Imm32(count * 4));
+    } else if (P && U) {
+        start_address = ir.Add(ir.GetRegister(n), ir.Imm32(4));
+        writeback_address = ir.Add(ir.GetRegister(n), ir.Imm32(count * 4));
+    } else if (!P && !U) {
+        start_address = ir.Sub(ir.GetRegister(n), ir.Imm32(4 * count - 4));
+        writeback_address = ir.Sub(start_address, ir.Imm32(4));
+    } else {
+        start_address = ir.Sub(ir.GetRegister(n), ir.Imm32(4 * count));
+        writeback_address = start_address;
+    }
+
+    auto address = start_address;
+    for (size_t i = 0; i <= 14; i++) {
+        if (mcl::bit::get_bit(i, list)) {
+            ir.SetRegister(static_cast<Reg>(i), ir.ReadMemory32(address, IR::AccType::ATOMIC));
+            address = ir.Add(address, ir.Imm32(4));
+        }
+    }
+    if (W) {
+        ir.SetRegister(n, writeback_address);
+    }
+
+    ir.SetCpsr(ir.GetSpsr());
+    ir.ExceptionReturnWritePC(ir.ReadMemory32(address, IR::AccType::ATOMIC));
+    ir.SetTerm(IR::Term::FastDispatchHint{});
+    return false;
 }
 
 static bool STMHelper(A32::IREmitter& ir, bool W, Reg n, RegList list, IR::U32 start_address, IR::U32 writeback_address) {

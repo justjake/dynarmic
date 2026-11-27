@@ -33,8 +33,8 @@ oaknut::Label EmitA32Cond(oaknut::CodeGenerator& code, EmitContext&, IR::Cond co
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Terminal terminal, IR::LocationDescriptor initial_location, bool is_single_step);
 
-void EmitA32Terminal(oaknut::CodeGenerator&, EmitContext&, IR::Term::Interpret, IR::LocationDescriptor, bool) {
-    ASSERT_FALSE("Interpret should never be emitted.");
+void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Interpret, IR::LocationDescriptor, bool) {
+    EmitRelocation(code, ctx, LinkTarget::ReturnToDispatcher);
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::ReturnToDispatch, IR::LocationDescriptor, bool) {
@@ -347,8 +347,28 @@ void EmitIR<IR::Opcode::A32GetCpsr>(oaknut::CodeGenerator& code, EmitContext& ct
 }
 
 template<>
+void EmitIR<IR::Opcode::A32GetSpsr>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    auto Wspsr = ctx.reg_alloc.WriteW(inst);
+    RegAlloc::Realize(Wspsr);
+    code.LDR(Wspsr, Xstate, offsetof(A32JitState, spsr));
+}
+
+template<>
+void EmitIR<IR::Opcode::A32SetSpsr>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    auto Wspsr = ctx.reg_alloc.ReadW(args[0]);
+    RegAlloc::Realize(Wspsr);
+    code.STR(Wspsr, Xstate, offsetof(A32JitState, spsr));
+}
+
+template<>
 void EmitIR<IR::Opcode::A32SetCpsr>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    // Swap banked SP/LR when the processor mode changes.
+    ctx.reg_alloc.PrepareForCall({}, args[0]);
+    code.MOV(X0, Xstate);
+    code.MOV(Xscratch0, reinterpret_cast<u64>(A32JitStateBankSwitchFn()));
+    code.BLR(Xscratch0);
     auto Wcpsr = ctx.reg_alloc.ReadW(args[0]);
     RegAlloc::Realize(Wcpsr);
 

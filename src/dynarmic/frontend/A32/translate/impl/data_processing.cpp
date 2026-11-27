@@ -7,6 +7,18 @@
 
 namespace Dynarmic::A32 {
 
+static bool ALUWritePCWithS(A32::IREmitter& ir, const IR::U32& result, bool S) {
+    if (S) {
+        ir.SetCpsr(ir.GetSpsr());
+        ir.ExceptionReturnWritePC(result);
+        ir.SetTerm(IR::Term::FastDispatchHint{});
+        return false;
+    }
+    ir.ALUWritePC(result);
+    ir.SetTerm(IR::Term::ReturnToDispatch{});
+    return false;
+}
+
 // ADC{S}<c> <Rd>, <Rn>, #<imm>
 bool TranslatorVisitor::arm_ADC_imm(Cond cond, bool S, Reg n, Reg d, int rotate, Imm<8> imm8) {
     if (!ArmConditionPassed(cond)) {
@@ -16,14 +28,7 @@ bool TranslatorVisitor::arm_ADC_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.AddWithCarry(ir.GetRegister(n), ir.Imm32(imm32), ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -42,14 +47,7 @@ bool TranslatorVisitor::arm_ADC_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.AddWithCarry(ir.GetRegister(n), shifted.result, ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -92,14 +90,7 @@ bool TranslatorVisitor::arm_ADD_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.AddWithCarry(ir.GetRegister(n), ir.Imm32(imm32), ir.Imm1(0));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -119,14 +110,7 @@ bool TranslatorVisitor::arm_ADD_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.AddWithCarry(ir.GetRegister(n), shifted.result, ir.Imm1(0));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -169,14 +153,7 @@ bool TranslatorVisitor::arm_AND_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.And(ir.GetRegister(n), ir.Imm32(imm_carry.imm32));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -197,14 +174,7 @@ bool TranslatorVisitor::arm_AND_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = ir.And(ir.GetRegister(n), shifted.result);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
     ir.SetRegister(d, result);
     if (S) {
@@ -246,14 +216,7 @@ bool TranslatorVisitor::arm_BIC_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.AndNot(ir.GetRegister(n), ir.Imm32(imm_carry.imm32));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -274,14 +237,7 @@ bool TranslatorVisitor::arm_BIC_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = ir.AndNot(ir.GetRegister(n), shifted.result);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -414,14 +370,7 @@ bool TranslatorVisitor::arm_EOR_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.Eor(ir.GetRegister(n), ir.Imm32(imm_carry.imm32));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -442,14 +391,7 @@ bool TranslatorVisitor::arm_EOR_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = ir.Eor(ir.GetRegister(n), shifted.result);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -492,14 +434,7 @@ bool TranslatorVisitor::arm_MOV_imm(Cond cond, bool S, Reg d, int rotate, Imm<8>
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.Imm32(imm_carry.imm32);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -520,14 +455,7 @@ bool TranslatorVisitor::arm_MOV_reg(Cond cond, bool S, Reg d, Imm<5> imm5, Shift
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = shifted.result;
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -568,14 +496,7 @@ bool TranslatorVisitor::arm_MVN_imm(Cond cond, bool S, Reg d, int rotate, Imm<8>
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.Not(ir.Imm32(imm_carry.imm32));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -596,14 +517,7 @@ bool TranslatorVisitor::arm_MVN_reg(Cond cond, bool S, Reg d, Imm<5> imm5, Shift
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = ir.Not(shifted.result);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -646,14 +560,7 @@ bool TranslatorVisitor::arm_ORR_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const auto imm_carry = ArmExpandImm_C(rotate, imm8, ir.GetCFlag());
     const auto result = ir.Or(ir.GetRegister(n), ir.Imm32(imm_carry.imm32));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -674,14 +581,7 @@ bool TranslatorVisitor::arm_ORR_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, carry_in);
     const auto result = ir.Or(ir.GetRegister(n), shifted.result);
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -724,14 +624,7 @@ bool TranslatorVisitor::arm_RSB_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.SubWithCarry(ir.Imm32(imm32), ir.GetRegister(n), ir.Imm1(1));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -751,14 +644,7 @@ bool TranslatorVisitor::arm_RSB_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.SubWithCarry(shifted.result, ir.GetRegister(n), ir.Imm1(1));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -801,14 +687,7 @@ bool TranslatorVisitor::arm_RSC_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.SubWithCarry(ir.Imm32(imm32), ir.GetRegister(n), ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -827,14 +706,7 @@ bool TranslatorVisitor::arm_RSC_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.SubWithCarry(shifted.result, ir.GetRegister(n), ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -877,14 +749,7 @@ bool TranslatorVisitor::arm_SBC_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.SubWithCarry(ir.GetRegister(n), ir.Imm32(imm32), ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -904,14 +769,7 @@ bool TranslatorVisitor::arm_SBC_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.SubWithCarry(ir.GetRegister(n), shifted.result, ir.GetCFlag());
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -954,14 +812,7 @@ bool TranslatorVisitor::arm_SUB_imm(Cond cond, bool S, Reg n, Reg d, int rotate,
     const u32 imm32 = ArmExpandImm(rotate, imm8);
     const auto result = ir.SubWithCarry(ir.GetRegister(n), ir.Imm32(imm32), ir.Imm1(1));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);
@@ -981,14 +832,7 @@ bool TranslatorVisitor::arm_SUB_reg(Cond cond, bool S, Reg n, Reg d, Imm<5> imm5
     const auto shifted = EmitImmShift(ir.GetRegister(m), shift, imm5, ir.GetCFlag());
     const auto result = ir.SubWithCarry(ir.GetRegister(n), shifted.result, ir.Imm1(1));
     if (d == Reg::PC) {
-        if (S) {
-            // This is UNPREDICTABLE when in user-mode.
-            return UnpredictableInstruction();
-        }
-
-        ir.ALUWritePC(result);
-        ir.SetTerm(IR::Term::ReturnToDispatch{});
-        return false;
+        return ALUWritePCWithS(ir, result, S);
     }
 
     ir.SetRegister(d, result);

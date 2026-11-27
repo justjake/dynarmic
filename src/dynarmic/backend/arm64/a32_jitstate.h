@@ -30,6 +30,11 @@ struct A32JitState {
     alignas(16) std::array<u32, 64> ext_regs{};
 
     u32 exclusive_state = 0;
+    u32 spsr = 0x200000d3;
+    // Banked SP/LR per processor mode (index = mode & 0xf, system folded into user).
+    std::array<u32, 16> bank_sp{};
+    std::array<u32, 16> bank_lr{};
+    void BankSwitch(u32 new_cpsr);
 
     u32 Cpsr() const;
     void SetCpsr(u32 cpsr);
@@ -41,5 +46,7 @@ struct A32JitState {
         return IR::LocationDescriptor{regs[15] | (static_cast<u64>(upper_location_descriptor) << 32)};
     }
 };
+
+void* A32JitStateBankSwitchFn();
 
 }  // namespace Dynarmic::Backend::Arm64

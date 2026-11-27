@@ -245,7 +245,7 @@ struct TranslatorVisitor final {
     bool arm_LDMDB(Cond cond, bool W, Reg n, RegList list);
     bool arm_LDMIB(Cond cond, bool W, Reg n, RegList list);
     bool arm_LDM_usr();
-    bool arm_LDM_eret();
+    bool arm_LDM_eret(Cond cond, bool P, bool U, bool W, Reg n, RegList list);
     bool arm_STM(Cond cond, bool W, Reg n, RegList list);
     bool arm_STMDA(Cond cond, bool W, Reg n, RegList list);
     bool arm_STMDB(Cond cond, bool W, Reg n, RegList list);
@@ -397,10 +397,10 @@ struct TranslatorVisitor final {
     bool arm_LDREXH(Cond cond, Reg n, Reg t);
 
     // Status register access instructions
-    bool arm_CPS();
-    bool arm_MRS(Cond cond, Reg d);
-    bool arm_MSR_imm(Cond cond, unsigned mask, int rotate, Imm<8> imm8);
-    bool arm_MSR_reg(Cond cond, unsigned mask, Reg n);
+    bool arm_CPS(Imm<2> imod, bool mmod, bool A, bool I, bool F, Imm<5> mode);
+    bool arm_MRS(Cond cond, bool R, Reg d);
+    bool arm_MSR_imm(Cond cond, bool R, unsigned mask, int rotate, Imm<8> imm8);
+    bool arm_MSR_reg(Cond cond, bool R, unsigned mask, Reg n);
     bool arm_RFE();
     bool arm_SETEND(bool E);
     bool arm_SRS();
@@ -471,7 +471,7 @@ struct TranslatorVisitor final {
     bool thumb16_PUSH(bool M, RegList reg_list);
     bool thumb16_POP(bool P, RegList reg_list);
     bool thumb16_SETEND(bool E);
-    bool thumb16_CPS(bool, bool, bool, bool);
+    bool thumb16_CPS(bool im, bool a, bool i, bool f);
     bool thumb16_REV(Reg m, Reg d);
     bool thumb16_REV16(Reg m, Reg d);
     bool thumb16_REVSH(Reg m, Reg d);
@@ -812,8 +812,8 @@ struct TranslatorVisitor final {
     bool vfp_VCVT_rm(bool D, size_t rm, size_t Vd, bool sz, bool U, bool M, size_t Vm);
 
     // Floating-point system register access
-    bool vfp_VMSR(Cond cond, Reg t);
-    bool vfp_VMRS(Cond cond, Reg t);
+    bool vfp_VMSR(Cond cond, size_t r, Reg t);
+    bool vfp_VMRS(Cond cond, size_t r, Reg t);
 
     // Floating-point load-store instructions
     bool vfp_VLDR(Cond cond, bool U, bool D, Reg n, size_t Vd, bool sz, Imm<8> imm8);

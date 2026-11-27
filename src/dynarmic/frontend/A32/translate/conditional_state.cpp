@@ -23,8 +23,10 @@ bool CondCanContinue(ConditionalState cond_state, const A32::IREmitter& ir) {
     if (cond_state == ConditionalState::None)
         return true;
 
-    // TODO: This is more conservative than necessary.
-    return std::all_of(ir.block.begin(), ir.block.end(), [](const IR::Inst& inst) { return !inst.WritesToCPSR(); });
+    if (!ir.block.empty() && ir.block.back().WritesToCPSR()) {
+        return false;
+    }
+    return true;
 }
 
 bool IsConditionPassed(TranslatorVisitor& v, IR::Cond cond) {

@@ -271,6 +271,12 @@ void RegisterPass(IR::Block& block) {
             do_set(reg_info[reg_index], inst->GetArg(1), inst);
             break;
         }
+        case IR::Opcode::A32SetCpsr: {
+            // A mode change swaps banked SP/LR; never forward values across it.
+            reg_info[13] = {};
+            reg_info[14] = {};
+            break;
+        }
         case IR::Opcode::A32GetExtendedRegister32: {
             const A32::ExtReg reg = inst->GetArg(0).GetA32ExtRegRef();
             const size_t reg_index = A32::RegNumber(reg);

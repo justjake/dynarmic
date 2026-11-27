@@ -182,7 +182,7 @@ INST(arm_LDMDA,         "LDMDA",               "cccc100000w1nnnnxxxxxxxxxxxxxxxx
 INST(arm_LDMDB,         "LDMDB",               "cccc100100w1nnnnxxxxxxxxxxxxxxxx") // v1
 INST(arm_LDMIB,         "LDMIB",               "cccc100110w1nnnnxxxxxxxxxxxxxxxx") // v1
 INST(arm_LDM_usr,       "LDM (usr reg)",       "----100--101--------------------") // v1
-INST(arm_LDM_eret,      "LDM (exce ret)",      "----100--1-1----1---------------") // v1
+INST(arm_LDM_eret,      "LDM (exce ret)",      "cccc100pu1w1nnnnxxxxxxxxxxxxxxxx") // v1
 INST(arm_STM,           "STM",                 "cccc100010w0nnnnxxxxxxxxxxxxxxxx") // v1
 INST(arm_STMDA,         "STMDA",               "cccc100000w0nnnnxxxxxxxxxxxxxxxx") // v1
 INST(arm_STMDB,         "STMDB",               "cccc100100w0nnnnxxxxxxxxxxxxxxxx") // v1
@@ -307,10 +307,10 @@ INST(arm_QDADD,         "QDADD",               "cccc00010100nnnndddd00000101mmmm
 INST(arm_QDSUB,         "QDSUB",               "cccc00010110nnnndddd00000101mmmm") // v5xP
 
 // Status Register Access instructions
-INST(arm_CPS,           "CPS",                 "111100010000---00000000---0-----") // v6
+INST(arm_CPS,           "CPS",                 "111100010000jjm00000000aif0vvvvv") // v6
 INST(arm_SETEND,        "SETEND",              "1111000100000001000000e000000000") // v6
-INST(arm_MRS,           "MRS",                 "cccc000100001111dddd000000000000") // v3
-INST(arm_MSR_imm,       "MSR (imm)",           "cccc00110010mmmm1111rrrrvvvvvvvv") // v3
-INST(arm_MSR_reg,       "MSR (reg)",           "cccc00010010mmmm111100000000nnnn") // v3
+INST(arm_MRS,           "MRS",                 "cccc00010R001111dddd000000000000") // v3
+INST(arm_MSR_imm,       "MSR (imm)",           "cccc00110R10mmmm1111rrrrvvvvvvvv") // v3
+INST(arm_MSR_reg,       "MSR (reg)",           "cccc00010R10mmmm111100000000nnnn") // v3
 INST(arm_RFE,           "RFE",                 "1111100--0-1----0000101000000000") // v6
 INST(arm_SRS,           "SRS",                 "1111100--1-0110100000101000-----") // v6

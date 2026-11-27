@@ -75,37 +75,47 @@ bool TranslatorVisitor::thumb32_MSR_reg(bool write_spsr, Reg n, Imm<4> mask) {
         return UnpredictableInstruction();
     }
 
+    const auto value = ir.GetRegister(n);
+    const u8 m = mask.ZeroExtend();
+
     if (write_spsr) {
-        return UndefinedInstruction();
+        u32 spsr_mask = 0;
+        if (m & 1) spsr_mask |= 0x000000FF;
+        if (m & 2) spsr_mask |= 0x0000FF00;
+        if (m & 4) spsr_mask |= 0x00FF0000;
+        if (m & 8) spsr_mask |= 0xFF000000;
+        if (spsr_mask == 0xFFFFFFFF) {
+            ir.SetSpsr(value);
+        } else {
+            const auto old_spsr = ir.And(ir.GetSpsr(), ir.Imm32(~spsr_mask));
+            const auto new_spsr = ir.And(value, ir.Imm32(spsr_mask));
+            ir.SetSpsr(ir.Or(old_spsr, new_spsr));
+        }
+        return true;
     }
 
-    const bool write_nzcvq = mask.Bit<3>();
-    const bool write_g = mask.Bit<2>();
-    const bool write_e = mask.Bit<1>();
-    const auto value = ir.GetRegister(n);
-
-    if (!write_e) {
-        if (write_nzcvq) {
+    if ((m & 3) == 0) {
+        if (m & 8) {
             ir.SetCpsrNZCVQ(ir.And(value, ir.Imm32(0xF8000000)));
         }
-
-        if (write_g) {
+        if (m & 4) {
             ir.SetGEFlagsCompressed(ir.And(value, ir.Imm32(0x000F0000)));
         }
-    } else {
-        ir.UpdateUpperLocationDescriptor();
-
-        const u32 cpsr_mask = (write_nzcvq ? 0xF8000000 : 0) | (write_g ? 0x000F0000 : 0) | 0x00000200;
-        const auto old_cpsr = ir.And(ir.GetCpsr(), ir.Imm32(~cpsr_mask));
-        const auto new_cpsr = ir.And(value, ir.Imm32(cpsr_mask));
-        ir.SetCpsr(ir.Or(old_cpsr, new_cpsr));
-        ir.PushRSB(ir.current_location.AdvancePC(4).AdvanceIT());
-        ir.BranchWritePC(ir.Imm32(ir.current_location.PC() + 4));
-        ir.SetTerm(IR::Term::CheckHalt{IR::Term::PopRSBHint{}});
-        return false;
+        return true;
     }
 
-    return true;
+    u32 cpsr_mask = 0;
+    if (m & 1) cpsr_mask |= 0x000000FF;
+    if (m & 2) cpsr_mask |= 0x0000FF00;
+    if (m & 4) cpsr_mask |= 0x00FF0000;
+    if (m & 8) cpsr_mask |= 0xFF000000;
+
+    const auto old_cpsr = ir.And(ir.GetCpsr(), ir.Imm32(~cpsr_mask));
+    const auto new_cpsr = ir.And(value, ir.Imm32(cpsr_mask));
+    ir.SetCpsr(ir.Or(old_cpsr, new_cpsr));
+    ir.BranchWritePC(ir.Imm32(ir.current_location.PC() + 4));
+    ir.SetTerm(IR::Term::CheckHalt{IR::Term::FastDispatchHint{}});
+    return false;
 }
 
 bool TranslatorVisitor::thumb32_MRS_reg(bool read_spsr, Reg d) {
@@ -113,13 +123,11 @@ bool TranslatorVisitor::thumb32_MRS_reg(bool read_spsr, Reg d) {
         return UnpredictableInstruction();
     }
 
-    // TODO: Revisit when implementing more than user mode.
-
     if (read_spsr) {
-        return UndefinedInstruction();
+        ir.SetRegister(d, ir.GetSpsr());
+    } else {
+        ir.SetRegister(d, ir.GetCpsr());
     }
-
-    ir.SetRegister(d, ir.GetCpsr());
     return true;
 }
 

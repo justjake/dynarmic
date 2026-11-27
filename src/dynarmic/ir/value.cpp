@@ -92,9 +92,14 @@ bool Value::IsIdentity() const {
 }
 
 bool Value::IsImmediate() const {
-    if (IsIdentity())
-        return inner.inst->GetArg(0).IsImmediate();
-    return type != Type::Opaque;
+    Value curr = *this;
+    for (size_t i = 0; i < 32 && curr.IsIdentity(); ++i) {
+        curr = curr.inner.inst->GetArg(0);
+    }
+    if (curr.IsIdentity()) {
+        return false;
+    }
+    return curr.type != Type::Opaque;
 }
 
 bool Value::IsEmpty() const {
@@ -102,11 +107,16 @@ bool Value::IsEmpty() const {
 }
 
 Type Value::GetType() const {
-    if (IsIdentity())
-        return inner.inst->GetArg(0).GetType();
-    if (type == Type::Opaque)
-        return inner.inst->GetType();
-    return type;
+    Value curr = *this;
+    for (size_t i = 0; i < 32 && curr.IsIdentity(); ++i) {
+        curr = curr.inner.inst->GetArg(0);
+    }
+    if (curr.IsIdentity()) {
+        return Type::Void;
+    }
+    if (curr.type == Type::Opaque)
+        return curr.inner.inst->GetType();
+    return curr.type;
 }
 
 A32::Reg Value::GetA32RegRef() const {

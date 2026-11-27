@@ -47,6 +47,7 @@ public:
 
     void ALUWritePC(const IR::U32& value);
     void BranchWritePC(const IR::U32& value);
+    void ExceptionReturnWritePC(const IR::U32& value);
     void BXWritePC(const IR::U32& value);
     void LoadWritePC(const IR::U32& value);
     void UpdateUpperLocationDescriptor();
@@ -56,6 +57,8 @@ public:
 
     IR::U32 GetCpsr();
     void SetCpsr(const IR::U32& value);
+    IR::U32 GetSpsr();
+    void SetSpsr(const IR::U32& value);
     void SetCpsrNZCV(const IR::NZCV& value);
     void SetCpsrNZCVRaw(const IR::U32& value);
     void SetCpsrNZCVQ(const IR::U32& value);

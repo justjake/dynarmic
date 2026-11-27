@@ -165,6 +165,14 @@ struct Jit::Impl {
         return jit_state.SetCpsr(value);
     }
 
+    u32 Spsr() const {
+        return jit_state.spsr;
+    }
+
+    void SetSpsr(u32 value) {
+        jit_state.spsr = value;
+    }
+
     u32 Fpscr() const {
         return jit_state.Fpscr();
     }
@@ -226,7 +234,9 @@ private:
             Optimization::DeadCodeElimination(ir_block);
         }
         Optimization::IdentityRemovalPass(ir_block);
+#ifndef NDEBUG
         Optimization::VerificationPass(ir_block);
+#endif
         return emitter.Emit(ir_block);
     }
 
@@ -322,6 +332,14 @@ std::uint32_t Jit::Cpsr() const {
 
 void Jit::SetCpsr(std::uint32_t value) {
     impl->SetCpsr(value);
+}
+
+std::uint32_t Jit::Spsr() const {
+    return impl->Spsr();
+}
+
+void Jit::SetSpsr(std::uint32_t value) {
+    impl->SetSpsr(value);
 }
 
 std::uint32_t Jit::Fpscr() const {

@@ -110,6 +110,14 @@ struct Jit::Impl final {
         current_state.SetCpsr(value);
     }
 
+    std::uint32_t Spsr() const {
+        return current_state.spsr;
+    }
+
+    void SetSpsr(std::uint32_t value) {
+        current_state.spsr = value;
+    }
+
     std::uint32_t Fpscr() const {
         return current_state.Fpscr();
     }
@@ -218,6 +226,14 @@ std::uint32_t Jit::Cpsr() const {
 
 void Jit::SetCpsr(std::uint32_t value) {
     impl->SetCpsr(value);
+}
+
+std::uint32_t Jit::Spsr() const {
+    return impl->Spsr();
+}
+
+void Jit::SetSpsr(std::uint32_t value) {
+    impl->SetSpsr(value);
 }
 
 std::uint32_t Jit::Fpscr() const {

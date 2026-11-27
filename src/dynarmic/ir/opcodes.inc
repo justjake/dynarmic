@@ -19,6 +19,8 @@ A32OPC(SetExtendedRegister64,                               Void,           A32E
 A32OPC(SetVector,                                           Void,           A32ExtReg,      U128                                            )
 A32OPC(GetCpsr,                                             U32,                                                                            )
 A32OPC(SetCpsr,                                             Void,           U32                                                             )
+A32OPC(GetSpsr,                                             U32,                                                                            )
+A32OPC(SetSpsr,                                             Void,           U32                                                             )
 A32OPC(SetCpsrNZCV,                                         Void,           NZCV                                                            )
 A32OPC(SetCpsrNZCVRaw,                                      Void,           U32                                                             )
 A32OPC(SetCpsrNZCVQ,                                        Void,           U32                                                             )

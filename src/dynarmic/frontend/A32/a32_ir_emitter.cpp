@@ -109,6 +109,11 @@ void IREmitter::BranchWritePC(const IR::U32& value) {
     }
 }
 
+void IREmitter::ExceptionReturnWritePC(const IR::U32& value) {
+    const auto new_pc = And(value, Imm32(0xFFFFFFFE));
+    Inst(Opcode::A32SetRegister, IR::Value(A32::Reg::PC), new_pc);
+}
+
 void IREmitter::BXWritePC(const IR::U32& value) {
     Inst(Opcode::A32BXWritePC, value);
 }
@@ -140,6 +145,14 @@ IR::U32 IREmitter::GetCpsr() {
 
 void IREmitter::SetCpsr(const IR::U32& value) {
     Inst(Opcode::A32SetCpsr, value);
+}
+
+IR::U32 IREmitter::GetSpsr() {
+    return Inst<IR::U32>(Opcode::A32GetSpsr);
+}
+
+void IREmitter::SetSpsr(const IR::U32& value) {
+    Inst(Opcode::A32SetSpsr, value);
 }
 
 void IREmitter::SetCpsrNZCV(const IR::NZCV& value) {

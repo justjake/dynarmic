@@ -805,9 +805,26 @@ bool TranslatorVisitor::thumb16_SETEND(bool E) {
 }
 
 // CPS{IE,ID} <a,i,f>
-// A CPS is treated as a NOP in User mode.
-bool TranslatorVisitor::thumb16_CPS(bool, bool, bool, bool) {
-    return true;
+bool TranslatorVisitor::thumb16_CPS(bool im, bool a, bool i, bool f) {
+    u32 affect_mask = 0;
+    if (a) affect_mask |= (1 << 8);
+    if (i) affect_mask |= (1 << 7);
+    if (f) affect_mask |= (1 << 6);
+
+    if (affect_mask == 0) {
+        return true;
+    }
+
+    auto cpsr = ir.GetCpsr();
+    if (!im) {
+        cpsr = ir.And(cpsr, ir.Imm32(~affect_mask));
+    } else {
+        cpsr = ir.Or(cpsr, ir.Imm32(affect_mask));
+    }
+    ir.SetCpsr(cpsr);
+    ir.BranchWritePC(ir.Imm32(ir.current_location.PC() + 2));
+    ir.SetTerm(IR::Term::CheckHalt{IR::Term::FastDispatchHint{}});
+    return false;
 }
 
 // REV <Rd>, <Rm>

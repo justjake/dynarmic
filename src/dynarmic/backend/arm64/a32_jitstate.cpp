@@ -34,7 +34,38 @@ u32 A32JitState::Cpsr() const {
     return cpsr;
 }
 
+static u32 BankIndex(u32 mode) {
+    const u32 idx = mode & 0xf;
+    return idx == 0xf ? 0 : idx;
+}
+
+void A32JitState::BankSwitch(u32 new_cpsr) {
+    const u32 old_mode = cpsr_jaifm & 0x1f;
+    const u32 new_mode = new_cpsr & 0x1f;
+    if (old_mode == new_mode || !(old_mode & 0x10)) {
+        return;
+    }
+    const u32 o = BankIndex(old_mode);
+    const u32 n = BankIndex(new_mode);
+    if (o == n) {
+        return;
+    }
+    bank_sp[o] = regs[13];
+    bank_lr[o] = regs[14];
+    regs[13] = bank_sp[n];
+    regs[14] = bank_lr[n];
+}
+
+static void BankSwitchThunk(A32JitState* state, u32 new_cpsr) {
+    state->BankSwitch(new_cpsr);
+}
+
+void* A32JitStateBankSwitchFn() {
+    return reinterpret_cast<void*>(&BankSwitchThunk);
+}
+
 void A32JitState::SetCpsr(u32 cpsr) {
+    BankSwitch(cpsr);
     // NZCV flags
     cpsr_nzcv = cpsr & 0xF0000000;
     // Q flag

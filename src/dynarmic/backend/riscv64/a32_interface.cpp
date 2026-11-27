@@ -198,6 +198,14 @@ void Jit::SetCpsr(u32 value) {
     impl->SetCpsr(value);
 }
 
+u32 Jit::Spsr() const {
+    return 0x200000d3;
+}
+
+void Jit::SetSpsr(u32 value) {
+    (void)value;
+}
+
 u32 Jit::Fpscr() const {
     return impl->Fpscr();
 }

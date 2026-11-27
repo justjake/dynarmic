@@ -44,6 +44,7 @@ struct A32JitState {
 
     // Exclusive state
     u32 exclusive_state = 0;
+    u32 spsr = 0x200000d3;
 
     static constexpr size_t RSBSize = 8;  // MUST be a power of 2.
     static constexpr size_t RSBPtrMask = RSBSize - 1;
@@ -77,6 +78,7 @@ struct A32JitState {
         fpsr_nzcv = src.fpsr_nzcv;
 
         exclusive_state = 0;
+        spsr = src.spsr;
 
         if (reset_rsb) {
             ResetRSB();

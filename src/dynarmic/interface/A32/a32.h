@@ -74,6 +74,10 @@ public:
     std::uint32_t Cpsr() const;
     void SetCpsr(std::uint32_t value);
 
+    /// View and modify SPSR.
+    std::uint32_t Spsr() const;
+    void SetSpsr(std::uint32_t value);
+
     /// View and modify FPSCR.
     std::uint32_t Fpscr() const;
     void SetFpscr(std::uint32_t value);

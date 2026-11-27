@@ -56,8 +56,8 @@ INST(vfp_VMOV_to_i8,       "VMOV (i8 to core)",       "cccc1110U1i1nnnntttt1011N
 INST(vfp_VDUP,             "VDUP (from core)",        "cccc11101BQ0ddddtttt1011D0E10000") // ASIMD
 
 // Floating-point system register access
-INST(vfp_VMSR,             "VMSR",                    "cccc111011100001tttt101000010000") // VFPv2
-INST(vfp_VMRS,             "VMRS",                    "cccc111011110001tttt101000010000") // VFPv2
+INST(vfp_VMSR,             "VMSR",                    "cccc11101110rrrrtttt101000010000") // VFPv2
+INST(vfp_VMRS,             "VMRS",                    "cccc11101111rrrrtttt101000010000") // VFPv2
 
 // Extension register load-store instructions
 INST(vfp_VPUSH,            "VPUSH",                   "cccc11010D101101dddd101zvvvvvvvv") // VFPv2

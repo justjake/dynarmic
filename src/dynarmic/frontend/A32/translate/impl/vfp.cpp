@@ -1126,8 +1126,8 @@ bool TranslatorVisitor::vfp_VCVT_rm(bool D, size_t rm, size_t Vd, bool sz, bool 
     });
 }
 
-// VMSR FPSCR, <Rt>
-bool TranslatorVisitor::vfp_VMSR(Cond cond, Reg t) {
+// VMSR <reg>, <Rt>
+bool TranslatorVisitor::vfp_VMSR(Cond cond, size_t r, Reg t) {
     if (t == Reg::PC) {
         return UnpredictableInstruction();
     }
@@ -1136,28 +1136,52 @@ bool TranslatorVisitor::vfp_VMSR(Cond cond, Reg t) {
         return true;
     }
 
-    // TODO: Replace this with a local cache.
-    ir.PushRSB(ir.current_location.AdvancePC(4).AdvanceIT());
+    if (r == 1) { // FPSCR
+        // TODO: Replace this with a local cache.
+        ir.PushRSB(ir.current_location.AdvancePC(4).AdvanceIT());
 
-    ir.UpdateUpperLocationDescriptor();
-    ir.SetFpscr(ir.GetRegister(t));
-    ir.BranchWritePC(ir.Imm32(ir.current_location.PC() + 4));
-    ir.SetTerm(IR::Term::PopRSBHint{});
-    return false;
+        ir.UpdateUpperLocationDescriptor();
+        ir.SetFpscr(ir.GetRegister(t));
+        ir.BranchWritePC(ir.Imm32(ir.current_location.PC() + 4));
+        ir.SetTerm(IR::Term::PopRSBHint{});
+        return false;
+    }
+
+    // FPEXC (r == 8) or other VFP system registers: safe NOP in emulator
+    return true;
 }
 
-// VMRS <Rt>, FPSCR
-bool TranslatorVisitor::vfp_VMRS(Cond cond, Reg t) {
+// VMRS <Rt>, <reg>
+bool TranslatorVisitor::vfp_VMRS(Cond cond, size_t r, Reg t) {
     if (!VFPConditionPassed(cond)) {
         return true;
     }
 
+    if (r == 1) { // FPSCR
+        if (t == Reg::R15) {
+            // This encodes ASPR_nzcv access
+            const auto nzcv = ir.GetFpscrNZCV();
+            ir.SetCpsrNZCVRaw(nzcv);
+        } else {
+            ir.SetRegister(t, ir.GetFpscr());
+        }
+        return true;
+    }
+
     if (t == Reg::R15) {
-        // This encodes ASPR_nzcv access
-        const auto nzcv = ir.GetFpscrNZCV();
-        ir.SetCpsrNZCVRaw(nzcv);
+        return true;
+    }
+
+    if (r == 0) { // FPSID (ARM Cortex-A7 VFPv4)
+        ir.SetRegister(t, ir.Imm32(0x41023075));
+    } else if (r == 8) { // FPEXC (EN=1)
+        ir.SetRegister(t, ir.Imm32(0x40000000));
+    } else if (r == 6) { // MVFR1
+        ir.SetRegister(t, ir.Imm32(0x01111111));
+    } else if (r == 7) { // MVFR0
+        ir.SetRegister(t, ir.Imm32(0x10110222));
     } else {
-        ir.SetRegister(t, ir.GetFpscr());
+        ir.SetRegister(t, ir.Imm32(0));
     }
 
     return true;

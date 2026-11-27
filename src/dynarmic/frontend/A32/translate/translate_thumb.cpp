@@ -161,15 +161,13 @@ IR::Block TranslateThumb(LocationDescriptor descriptor, TranslateCallbacks* tcb,
 
         visitor.ir.current_location = visitor.ir.current_location.AdvancePC(static_cast<int>(visitor.current_instruction_size)).AdvanceIT();
         block.CycleCount() += ticks_for_instruction;
-    } while (should_continue && CondCanContinue(visitor.cond_state, visitor.ir) && !single_step);
+    } while (should_continue && CondCanContinue(visitor.cond_state, visitor.ir) && !single_step && block.CycleCount() < 1024);
 
-    if (visitor.cond_state == ConditionalState::Translating || visitor.cond_state == ConditionalState::Trailing || single_step) {
-        if (should_continue) {
-            if (single_step) {
-                visitor.ir.SetTerm(IR::Term::LinkBlock{visitor.ir.current_location});
-            } else {
-                visitor.ir.SetTerm(IR::Term::LinkBlockFast{visitor.ir.current_location});
-            }
+    if (!block.HasTerminal()) {
+        if (single_step) {
+            visitor.ir.SetTerm(IR::Term::LinkBlock{visitor.ir.current_location});
+        } else {
+            visitor.ir.SetTerm(IR::Term::LinkBlockFast{visitor.ir.current_location});
         }
     }
 
