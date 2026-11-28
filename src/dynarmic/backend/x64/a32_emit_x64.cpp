@@ -725,7 +725,7 @@ void A32EmitX64::EmitA32BXWritePC(A32EmitContext& ctx, IR::Inst* inst) {
 
     if (arg.IsImmediate()) {
         const u32 new_pc = arg.GetImmediateU32();
-        const u32 mask = mcl::bit::get_bit<0>(new_pc) ? 0xFFFFFFFE : 0xFFFFFFFC;
+        const u32 mask = conf.thumb_only || mcl::bit::get_bit<0>(new_pc) ? 0xFFFFFFFE : 0xFFFFFFFC;
         const u32 new_upper = upper_without_t | (mcl::bit::get_bit<0>(new_pc) ? 1 : 0);
 
         code.mov(MJitStateReg(A32::Reg::PC), new_pc & mask);
@@ -738,8 +738,12 @@ void A32EmitX64::EmitA32BXWritePC(A32EmitContext& ctx, IR::Inst* inst) {
         code.mov(mask, new_pc);
         code.and_(mask, 1);
         code.lea(new_upper, ptr[mask.cvt64() + upper_without_t]);
-        code.lea(mask, ptr[mask.cvt64() + mask.cvt64() * 1 - 4]);  // mask = pc & 1 ? 0xFFFFFFFE : 0xFFFFFFFC
-        code.and_(new_pc, mask);
+        if (conf.thumb_only) {
+            code.and_(new_pc, -2);
+        } else {
+            code.lea(mask, ptr[mask.cvt64() + mask.cvt64() * 1 - 4]);  // mask = pc & 1 ? 0xFFFFFFFE : 0xFFFFFFFC
+            code.and_(new_pc, mask);
+        }
         code.mov(MJitStateReg(A32::Reg::PC), new_pc);
         code.mov(dword[r15 + offsetof(A32JitState, upper_location_descriptor)], new_upper);
     }

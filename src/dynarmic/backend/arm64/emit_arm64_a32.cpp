@@ -555,7 +555,7 @@ void EmitIR<IR::Opcode::A32BXWritePC>(oaknut::CodeGenerator& code, EmitContext& 
 
     if (args[0].IsImmediate()) {
         const u32 new_pc = args[0].GetImmediateU32();
-        const u32 mask = mcl::bit::get_bit<0>(new_pc) ? 0xFFFFFFFE : 0xFFFFFFFC;
+        const u32 mask = ctx.conf.thumb_only || mcl::bit::get_bit<0>(new_pc) ? 0xFFFFFFFE : 0xFFFFFFFC;
         const u32 new_upper = upper_without_t | (mcl::bit::get_bit<0>(new_pc) ? 1 : 0);
 
         code.MOV(Xscratch0, (u64{new_upper} << 32) | (new_pc & mask));
@@ -566,9 +566,13 @@ void EmitIR<IR::Opcode::A32BXWritePC>(oaknut::CodeGenerator& code, EmitContext& 
         ctx.reg_alloc.SpillFlags();
 
         code.ANDS(Wscratch0, Wpc, 1);
-        code.MOV(Wscratch1, 3);
-        code.CSEL(Wscratch1, Wscratch0, Wscratch1, NE);
-        code.BIC(Wscratch1, Wpc, Wscratch1);
+        if (ctx.conf.thumb_only) {
+            code.AND(Wscratch1, Wpc, 0xFFFFFFFE);
+        } else {
+            code.MOV(Wscratch1, 3);
+            code.CSEL(Wscratch1, Wscratch0, Wscratch1, NE);
+            code.BIC(Wscratch1, Wpc, Wscratch1);
+        }
         code.MOV(Wscratch0, upper_without_t);
         code.CINC(Wscratch0, Wscratch0, NE);
         code.STP(Wscratch1, Wscratch0, Xstate, offsetof(A32JitState, regs) + 15 * sizeof(u32));

@@ -151,6 +151,9 @@ struct UserConfig {
     /// There are minor behavioural differences between versions.
     ArchVersion arch_version = ArchVersion::v8;
 
+    /// Preserve bit 1 of an invalid exchange target for the Thumb-only caller.
+    bool thumb_only = false;
+
     /// This selects other optimizations than can't otherwise be disabled by setting other
     /// configuration options. This includes:
     /// - IR optimizations

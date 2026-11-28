@@ -145,6 +145,7 @@ struct EmitConfig {
 
     // Endianness
     bool always_little_endian;
+    bool thumb_only;
 
     // Frontend specific callbacks
     FP::FPCR (*descriptor_to_fpcr)(const IR::LocationDescriptor& descriptor);
