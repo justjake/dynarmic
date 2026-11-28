@@ -6,8 +6,13 @@
 #include "dynarmic/backend/arm64/emit_arm64.h"
 
 #include <oaknut/oaknut.hpp>
+#include <bit>
+
+extern "C" void fujimod_dynarmic_guard_transfer(std::uint64_t ctx, std::uint64_t word, std::uint64_t base);
 
 #include "dynarmic/backend/arm64/abi.h"
+#include "dynarmic/backend/arm64/a32_jitstate.h"
+#include "dynarmic/frontend/A32/a32_location_descriptor.h"
 #include "dynarmic/backend/arm64/emit_context.h"
 #include "dynarmic/backend/arm64/fpsr_manager.h"
 #include "dynarmic/backend/arm64/reg_alloc.h"
@@ -35,13 +40,70 @@ void EmitIR<IR::Opcode::Breakpoint>(oaknut::CodeGenerator& code, EmitContext&, I
     code.BRK(0);
 }
 
+struct GuardSpan {
+    s32 offset;
+    u32 length;
+    bool write;
+};
+
+static std::optional<GuardSpan> DecodeGuardSpan(u32 word) {
+    const auto major = (word >> 25) & 7;
+    const bool pre = (word & (1 << 24)) != 0;
+    const bool up = (word & (1 << 23)) != 0;
+    const bool data = (word & (1 << 22)) != 0;
+    const bool load = (word & (1 << 20)) != 0;
+    if (major == 4) {
+        const auto length = 4 * std::popcount(word & 0xffffu);
+        return GuardSpan{up ? 4 * pre : -length + 4 * !pre, static_cast<u32>(length), !load};
+    }
+    const bool extra = major <= 1;
+    const bool double_word = extra && (word & 0x0e1000d0) == 0x000000d0;
+    const auto length = extra ? (double_word ? 8u : (word & 0x60) == 0x40 ? 1u : 2u) : data ? 1u : 4u;
+    const bool writes = !load && !(extra && (word & 0x0e1000f0) == 0x000000d0);
+    if (!pre) {
+        return GuardSpan{0, length, writes};
+    }
+    if (extra ? !data : (word & (1 << 25)) != 0) {
+        return std::nullopt;
+    }
+    const s32 offset = extra ? ((word >> 4) & 0xf0) | (word & 15) : word & 4095;
+    return GuardSpan{up ? offset : -offset, length, writes};
+}
+
 template<>
 void EmitIR<IR::Opcode::CallHostFunction>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
 
+    const u64 function = args[0].GetImmediateU64();
+    const auto inline_guard = function == reinterpret_cast<std::uintptr_t>(&fujimod_dynarmic_guard_transfer)
+        ? DecodeGuardSpan(static_cast<u32>(args[2].GetImmediateU64())) : std::nullopt;
     ctx.reg_alloc.PrepareForCall(args[1], args[2], args[3]);
-    code.MOV(Xscratch0, args[0].GetImmediateU64());
+    oaknut::Label slow, done;
+    if (inline_guard) {
+        const auto offset = inline_guard->offset;
+        if (offset >= 0) {
+            code.ADD(Wscratch1, W2, static_cast<u32>(offset));
+        } else {
+            code.SUB(Wscratch1, W2, static_cast<u32>(-offset));
+        }
+        code.UBFX(Xscratch0, Xscratch1, 12, 20);
+        code.LDR(Xscratch0, Xpagetable, Xscratch0, LSL, 3);
+        code.CBZ(Xscratch0, slow);
+        if (inline_guard->write) {
+            code.TBNZ(Xscratch0, 0, slow);
+            if (ctx.conf.state_observe_stores_offset != 0) {
+                code.LDRB(Wscratch0, Xstate, ctx.conf.state_observe_stores_offset);
+                code.CBNZ(Wscratch0, slow);
+            }
+        }
+        code.AND(Wscratch1, Wscratch1, 4095);
+        code.CMP(Wscratch1, 4096 - inline_guard->length);
+        code.B(LS, done);
+        code.l(slow);
+    }
+    code.MOV(Xscratch0, function);
     code.BLR(Xscratch0);
+    code.l(done);
 }
 
 template<>
@@ -199,11 +261,22 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
     EmittedBlockInfo ebi;
 
     FpsrManager fpsr_manager{code, conf.state_fpsr_offset};
-    RegAlloc reg_alloc{code, fpsr_manager, GPR_ORDER, FPR_ORDER};
+    RegAlloc reg_alloc{code, fpsr_manager, GPR_ORDER, FPR_ORDER, block.size()};
     EmitContext ctx{block, reg_alloc, conf, ebi, fpsr_manager, fastmem_manager, {}};
 
     ebi.entry_point = code.xptr<CodePtr>();
 
+    const A32::LocationDescriptor location{block.Location()};
+    const auto check_budget = [&](u64 cost) {
+        if (!conf.enable_cycle_counting || location.SingleStepping() || cost == 0) return;
+        oaknut::Label fits;
+        code.CMP(Xticks, cost);
+        code.B(GE, fits);
+        code.MOV(Wscratch0, location.PC());
+        code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+        EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
+        code.l(fits);
+    };
     if (ctx.block.GetCondition() == IR::Cond::AL) {
         ASSERT(!ctx.block.HasConditionFailedLocation());
     } else {
@@ -211,12 +284,14 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
         oaknut::Label pass;
 
         pass = conf.emit_cond(code, ctx, ctx.block.GetCondition());
+        check_budget(ctx.block.ConditionFailedCycleCount());
         EmitAddCycles(code, ctx, ctx.block.ConditionFailedCycleCount());
         conf.emit_condition_failed_terminal(code, ctx);
 
         code.l(pass);
     }
 
+    check_budget(block.CycleCount());
     for (auto iter = block.begin(); iter != block.end(); ++iter) {
         IR::Inst* inst = &*iter;
 

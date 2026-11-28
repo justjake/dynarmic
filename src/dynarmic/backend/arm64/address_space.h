@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <map>
+#include <vector>
 #include <optional>
 
 #include <mcl/stdint.hpp>
@@ -41,7 +41,7 @@ public:
 
     void InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors);
 
-    void ClearCache();
+    virtual void ClearCache();
 
     void DumpDisassembly() const;
 
@@ -62,8 +62,8 @@ protected:
     }
 
     size_t GetRemainingSize();
-    EmittedBlockInfo Emit(IR::Block ir_block);
-    void Link(EmittedBlockInfo& block);
+    CodePtr Emit(IR::Block ir_block);
+    void Link(const EmittedBlockInfo& block);
     void LinkBlockLinks(const CodePtr entry_point, const CodePtr target_ptr, const std::vector<BlockRelocation>& block_relocations_list);
     void RelinkForDescriptor(IR::LocationDescriptor target_descriptor, CodePtr target_ptr);
 
@@ -76,9 +76,12 @@ protected:
     // A IR::LocationDescriptor will have one current CodePtr.
     // However, there can be multiple other CodePtrs which are older, previously invalidated blocks.
     tsl::robin_map<IR::LocationDescriptor, CodePtr> block_entries;
-    std::map<CodePtr, IR::LocationDescriptor> reverse_block_entries;
+    // Generated code grows monotonically until the cache is reset.
+    using BlockLocation = std::pair<CodePtr, IR::LocationDescriptor>;
+    std::vector<BlockLocation> reverse_block_entries;
+    const BlockLocation* ReverseLookup(CodePtr host_pc) const;
     tsl::robin_map<CodePtr, EmittedBlockInfo> block_infos;
-    tsl::robin_map<IR::LocationDescriptor, tsl::robin_set<CodePtr>> block_references;
+    tsl::robin_map<IR::LocationDescriptor, std::vector<CodePtr>> block_references;
 
     ExceptionHandler exception_handler;
     FastmemManager fastmem_manager;

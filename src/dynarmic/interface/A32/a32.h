@@ -73,6 +73,8 @@ public:
     /// View and modify CPSR.
     std::uint32_t Cpsr() const;
     void SetCpsr(std::uint32_t value);
+    void SetTranslationContext(std::uint32_t value);
+    void ObserveStores(bool enabled);
 
     /// View and modify FPSCR.
     std::uint32_t Fpscr() const;

@@ -5,9 +5,9 @@
 
 #pragma once
 
-#include <set>
+#include <map>
+#include <vector>
 
-#include <boost/icl/interval_map.hpp>
 #include <boost/icl/interval_set.hpp>
 #include <tsl/robin_set.h>
 
@@ -23,7 +23,13 @@ public:
     tsl::robin_set<IR::LocationDescriptor> InvalidateRanges(const boost::icl::interval_set<ProgramCounterType>& ranges);
 
 private:
-    boost::icl::interval_map<ProgramCounterType, std::set<IR::LocationDescriptor>> block_ranges;
+    struct BlockRange {
+        ProgramCounterType first;
+        ProgramCounterType last;
+        IR::LocationDescriptor location;
+    };
+    static constexpr unsigned page_shift = 12;
+    std::map<ProgramCounterType, std::vector<BlockRange>> pages;
 };
 
 }  // namespace Dynarmic::Backend

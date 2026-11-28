@@ -29,13 +29,15 @@ class LocationDescriptor {
 public:
     // Indicates bits that should be preserved within descriptors.
     static constexpr u32 CPSR_MODE_MASK = 0x0600FE20;
+    static constexpr u32 TRANSLATION_CONTEXT_MASK = 0xf8;
     static constexpr u32 FPSCR_MODE_MASK = 0x07F70000;
 
-    LocationDescriptor(u32 arm_pc, PSR cpsr, FPSCR fpscr, bool single_stepping = false)
+    LocationDescriptor(u32 arm_pc, PSR cpsr, FPSCR fpscr, bool single_stepping = false, u32 translation_context = 0)
             : arm_pc(arm_pc)
             , cpsr(cpsr.Value() & CPSR_MODE_MASK)
             , fpscr(fpscr.Value() & FPSCR_MODE_MASK)
-            , single_stepping(single_stepping) {}
+            , single_stepping(single_stepping)
+            , translation_context(translation_context) {}
 
     explicit LocationDescriptor(const IR::LocationDescriptor& o) {
         arm_pc = static_cast<u32>(o.Value());
@@ -44,6 +46,7 @@ public:
         fpscr = (o.Value() >> 32) & FPSCR_MODE_MASK;
         cpsr.IT(ITState{static_cast<u8>(o.Value() >> 40)});
         single_stepping = (o.Value() >> 32) & 4;
+        translation_context = (o.Value() >> 35) & 31;
     }
 
     u32 PC() const { return arm_pc; }
@@ -57,7 +60,7 @@ public:
     bool SingleStepping() const { return single_stepping; }
 
     bool operator==(const LocationDescriptor& o) const {
-        return std::tie(arm_pc, cpsr, fpscr, single_stepping) == std::tie(o.arm_pc, o.cpsr, o.fpscr, o.single_stepping);
+        return std::tie(arm_pc, cpsr, fpscr, single_stepping, translation_context) == std::tie(o.arm_pc, o.cpsr, o.fpscr, o.single_stepping, o.translation_context);
     }
 
     bool operator!=(const LocationDescriptor& o) const {
@@ -65,36 +68,36 @@ public:
     }
 
     LocationDescriptor SetPC(u32 new_arm_pc) const {
-        return LocationDescriptor(new_arm_pc, cpsr, fpscr, single_stepping);
+        return LocationDescriptor(new_arm_pc, cpsr, fpscr, single_stepping, translation_context);
     }
 
     LocationDescriptor AdvancePC(int amount) const {
-        return LocationDescriptor(static_cast<u32>(arm_pc + amount), cpsr, fpscr, single_stepping);
+        return LocationDescriptor(static_cast<u32>(arm_pc + amount), cpsr, fpscr, single_stepping, translation_context);
     }
 
     LocationDescriptor SetTFlag(bool new_tflag) const {
         PSR new_cpsr = cpsr;
         new_cpsr.T(new_tflag);
 
-        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping);
+        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping, translation_context);
     }
 
     LocationDescriptor SetEFlag(bool new_eflag) const {
         PSR new_cpsr = cpsr;
         new_cpsr.E(new_eflag);
 
-        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping);
+        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping, translation_context);
     }
 
     LocationDescriptor SetFPSCR(u32 new_fpscr) const {
-        return LocationDescriptor(arm_pc, cpsr, A32::FPSCR{new_fpscr & FPSCR_MODE_MASK}, single_stepping);
+        return LocationDescriptor(arm_pc, cpsr, A32::FPSCR{new_fpscr & FPSCR_MODE_MASK}, single_stepping, translation_context);
     }
 
     LocationDescriptor SetIT(ITState new_it) const {
         PSR new_cpsr = cpsr;
         new_cpsr.IT(new_it);
 
-        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping);
+        return LocationDescriptor(arm_pc, new_cpsr, fpscr, single_stepping, translation_context);
     }
 
     LocationDescriptor AdvanceIT() const {
@@ -102,7 +105,7 @@ public:
     }
 
     LocationDescriptor SetSingleStepping(bool new_single_stepping) const {
-        return LocationDescriptor(arm_pc, cpsr, fpscr, new_single_stepping);
+        return LocationDescriptor(arm_pc, cpsr, fpscr, new_single_stepping, translation_context);
     }
 
     u64 UniqueHash() const noexcept {
@@ -114,7 +117,7 @@ public:
         const u64 e_u64 = cpsr.E() ? 2 : 0;
         const u64 single_stepping_u64 = single_stepping ? 4 : 0;
         const u64 it_u64 = u64(cpsr.IT().Value()) << 8;
-        const u64 upper = (fpscr_u64 | t_u64 | e_u64 | single_stepping_u64 | it_u64) << 32;
+        const u64 upper = (fpscr_u64 | t_u64 | e_u64 | single_stepping_u64 | it_u64 | (u64(translation_context) << 3)) << 32;
         return pc_u64 | upper;
     }
 
@@ -127,6 +130,7 @@ private:
     PSR cpsr;          ///< Current program status register.
     A32::FPSCR fpscr;  ///< Floating point status control register.
     bool single_stepping;
+    u32 translation_context;
 };
 
 /**

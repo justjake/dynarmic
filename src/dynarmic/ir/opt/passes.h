@@ -29,6 +29,7 @@ struct PolyfillOptions {
 
 struct A32GetSetEliminationOptions {
     bool convert_nzc_to_nz = false;
+    bool preserve_memory_access_state = false;
     bool convert_nz_to_nzc = false;
 };
 

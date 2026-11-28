@@ -21,7 +21,7 @@ namespace Dynarmic::Optimization {
 
 namespace {
 
-void FlagsPass(IR::Block& block) {
+void FlagsPass(IR::Block& block, bool precise_memory) {
     using Iterator = std::reverse_iterator<IR::Block::iterator>;
 
     struct FlagInfo {
@@ -167,7 +167,8 @@ void FlagsPass(IR::Block& block) {
             break;
         }
         default: {
-            if (inst->ReadsFromCPSR() || inst->WritesToCPSR()) {
+            if (inst->ReadsFromCPSR() || inst->WritesToCPSR()
+                || (precise_memory && inst->IsMemoryReadOrWrite())) {
                 nzcvq = {};
                 nzcv = {};
                 nz = {};
@@ -180,7 +181,7 @@ void FlagsPass(IR::Block& block) {
     }
 }
 
-void RegisterPass(IR::Block& block) {
+void RegisterPass(IR::Block& block, bool precise_memory) {
     using Iterator = IR::Block::iterator;
 
     struct RegInfo {
@@ -357,7 +358,10 @@ void RegisterPass(IR::Block& block) {
             break;
         }
         default: {
-            if (inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister()) {
+            // A failed memory access can return to the CPU adapter here.
+            // Keep guest writes committed at that exact instruction boundary.
+            if (inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister()
+                || (precise_memory && inst->IsMemoryReadOrWrite())) {
                 reg_info = {};
                 ext_reg_info = {};
             }
@@ -369,9 +373,9 @@ void RegisterPass(IR::Block& block) {
 
 }  // namespace
 
-void A32GetSetElimination(IR::Block& block, A32GetSetEliminationOptions) {
-    FlagsPass(block);
-    RegisterPass(block);
+void A32GetSetElimination(IR::Block& block, A32GetSetEliminationOptions options) {
+    FlagsPass(block, options.preserve_memory_access_state);
+    RegisterPass(block, options.preserve_memory_access_state);
 }
 
 }  // namespace Dynarmic::Optimization

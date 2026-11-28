@@ -15,7 +15,6 @@
 #include <mcl/stdint.hpp>
 #include <mcl/type_traits/is_instance_of_template.hpp>
 #include <oaknut/oaknut.hpp>
-#include <tsl/robin_set.h>
 
 #include "dynarmic/backend/arm64/stack_layout.h"
 #include "dynarmic/ir/cond.h"
@@ -144,21 +143,19 @@ struct HostLocInfo final {
     size_t accumulated_uses = 0;
     size_t expected_uses = 0;
 
-    bool Contains(const IR::Inst*) const;
     void SetupScratchLocation();
     void SetupLocation(const IR::Inst*);
     bool IsCompletelyEmpty() const;
     bool MaybeAllocatable() const;
     bool IsOneRemainingUse() const;
-    void UpdateUses();
 };
 
 class RegAlloc final {
 public:
     using ArgumentInfo = std::array<Argument, IR::max_arg_count>;
 
-    explicit RegAlloc(oaknut::CodeGenerator& code, FpsrManager& fpsr_manager, std::vector<int> gpr_order, std::vector<int> fpr_order)
-            : code{code}, fpsr_manager{fpsr_manager}, gpr_order{gpr_order}, fpr_order{fpr_order} {}
+    explicit RegAlloc(oaknut::CodeGenerator& code, FpsrManager& fpsr_manager, std::vector<int> gpr_order, std::vector<int> fpr_order, size_t instruction_count)
+            : code{code}, fpsr_manager{fpsr_manager}, gpr_order{gpr_order}, fpr_order{fpr_order}, values(instruction_count + 1) {}
 
     ArgumentInfo GetArgumentInfo(IR::Inst* inst);
     bool WasValueDefined(IR::Inst* inst) const;
@@ -319,9 +316,19 @@ private:
     void LoadCopyInto(const IR::Value& value, oaknut::XReg reg);
     void LoadCopyInto(const IR::Value& value, oaknut::QReg reg);
 
-    std::optional<HostLoc> ValueLocation(const IR::Inst* value) const;
+    struct ValueState {
+        std::optional<HostLoc> location;
+        bool defined = false;
+    };
+
+    std::optional<HostLoc> ValueLocation(const IR::Inst* value) const {
+        return values[value->GetName()].location;
+    }
     HostLocInfo& ValueInfo(HostLoc host_loc);
     HostLocInfo& ValueInfo(const IR::Inst* value);
+    void SetLocation(const IR::Inst* value, HostLoc location);
+    void MoveLocation(HostLoc previous, HostLoc next);
+    void QueueUseUpdate(HostLoc location);
 
     oaknut::CodeGenerator& code;
     FpsrManager& fpsr_manager;
@@ -333,9 +340,10 @@ private:
     HostLocInfo flags;
     std::array<HostLocInfo, SpillCount> spills;
 
+    // The naming pass numbers all the instructions in this block from one.
+    std::vector<ValueState> values;
+    std::array<u64, 4> pending_uses{};
     mutable size_t alloc_candidate_index{};
-
-    tsl::robin_set<const IR::Inst*> defined_insts;
 };
 
 template<typename T>

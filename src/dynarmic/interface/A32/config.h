@@ -80,6 +80,10 @@ struct UserCallbacks : public TranslateCallbacks {
     virtual std::uint8_t MemoryRead8(VAddr vaddr) = 0;
     virtual std::uint16_t MemoryRead16(VAddr vaddr) = 0;
     virtual std::uint32_t MemoryRead32(VAddr vaddr) = 0;
+    virtual std::uint32_t MemoryRead32Timed(VAddr vaddr, std::uint64_t /* ticks_remaining */) {
+        return MemoryRead32(vaddr);
+    }
+
     virtual std::uint64_t MemoryRead64(VAddr vaddr) = 0;
 
     // Writes through these callbacks may not be aligned.
@@ -119,8 +123,26 @@ struct UserCallbacks : public TranslateCallbacks {
     std::uint64_t GetTicksForCode(bool /*is_thumb*/, VAddr /*vaddr*/, std::uint32_t /*instruction*/) override { return 1; }
 };
 
+/// An embedder may publish a read window for the ARM64 timed read trampoline.
+/// The address, remaining tick floor and both descriptors must match. For a
+/// countdown, denominator is nonzero and the value decays at the clock ratio.
+struct TimedRead32Cache {
+    std::uint64_t remaining_floor;
+    std::uint64_t value;
+    std::uint64_t count;
+    const std::uint8_t* first_descriptor;
+    const std::uint8_t* second_descriptor;
+    std::uint64_t expected;
+    std::uint64_t denominator;
+    std::uint64_t numerator;
+    std::uint64_t scaled_origin;
+    VAddr address;
+};
+
 struct UserConfig {
     UserCallbacks* callbacks;
+
+    TimedRead32Cache* timed_read32_cache = nullptr;
 
     size_t processor_id = 0;
     ExclusiveMonitor* global_monitor = nullptr;
@@ -227,6 +249,7 @@ struct UserConfig {
     /// This option allows you to disable cycle counting. If this is set to false,
     /// AddTicks and GetTicksRemaining are never called, and no cycle counting is done.
     bool enable_cycle_counting = true;
+    bool guard_native_writes = false;
 
     /// This option relates to the CPSR.E flag. Enabling this option disables modification
     /// of CPSR.E by the emulated program, forcing it to 0.

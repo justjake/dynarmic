@@ -46,7 +46,7 @@ void A32JitState::SetCpsr(u32 cpsr) {
     cpsr_ge |= mcl::bit::get_bit<17>(cpsr) ? 0x0000FF00 : 0;
     cpsr_ge |= mcl::bit::get_bit<16>(cpsr) ? 0x000000FF : 0;
 
-    upper_location_descriptor &= 0xFFFF0000;
+    upper_location_descriptor &= 0xFFFF0000 | A32::LocationDescriptor::TRANSLATION_CONTEXT_MASK;
     // E flag, T flag
     upper_location_descriptor |= mcl::bit::get_bit<9>(cpsr) ? 2 : 0;
     upper_location_descriptor |= mcl::bit::get_bit<5>(cpsr) ? 1 : 0;

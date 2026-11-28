@@ -25,7 +25,7 @@ bool TranslatorVisitor::arm_MRS(Cond cond, Reg d) {
         return true;
     }
 
-    ir.SetRegister(d, ir.GetCpsr());
+    ir.SetRegister(d, ir.And(ir.GetCpsr(), ir.Imm32(~0x0700fc20u)));
     return true;
 }
 

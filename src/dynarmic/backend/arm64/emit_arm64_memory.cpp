@@ -17,6 +17,7 @@
 #include "dynarmic/backend/arm64/fastmem.h"
 #include "dynarmic/backend/arm64/fpsr_manager.h"
 #include "dynarmic/backend/arm64/reg_alloc.h"
+#include "dynarmic/frontend/A32/a32_location_descriptor.h"
 #include "dynarmic/ir/acc_type.h"
 #include "dynarmic/ir/basic_block.h"
 #include "dynarmic/ir/microinstruction.h"
@@ -251,7 +252,7 @@ void EmitDetectMisalignedVAddr(oaknut::CodeGenerator& code, EmitContext& ctx, oa
 // Address to read/write = [ret0 + ret1], ret0 is always Xscratch0 and ret1 is either Xaddr or Xscratch1
 // Trashes NZCV
 template<size_t bitsize>
-std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::CodeGenerator& code, EmitContext& ctx, oaknut::XReg Xaddr, const SharedLabel& fallback) {
+std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::CodeGenerator& code, EmitContext& ctx, oaknut::XReg Xaddr, const SharedLabel& fallback, bool write = false) {
     const size_t valid_page_index_bits = ctx.conf.page_table_address_space_bits - page_bits;
     const size_t unused_top_bits = 64 - ctx.conf.page_table_address_space_bits;
 
@@ -266,6 +267,10 @@ std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::Cod
     }
 
     code.LDR(Xscratch0, Xpagetable, Xscratch0, LSL, 3);
+
+    if (write && ctx.conf.page_table_pointer_mask_bits == 1) {
+        code.TBNZ(Xscratch0, 0, *fallback);
+    }
 
     if (ctx.conf.page_table_pointer_mask_bits != 0) {
         const u64 mask = u64(~u64(0)) << ctx.conf.page_table_pointer_mask_bits;
@@ -426,6 +431,14 @@ void InlinePageTableEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx
     ctx.deferred_emits.emplace_back([&code, &ctx, inst, Xaddr = *Xaddr, Rvalue = *Rvalue, ordered, fallback, end] {
         code.l(*fallback);
         code.MOV(Xscratch0, Xaddr);
+        if constexpr (bitsize == 32) {
+            if (ctx.conf.timed_a32_memory) {
+                const A32::LocationDescriptor start{ctx.block.Location()};
+                const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+                const auto prefix = start.SingleStepping() || start.TFlag() ? 0 : (here.PC() - start.PC()) / 4;
+                code.MOV(Xscratch1, prefix);
+            }
+        }
         EmitRelocation(code, ctx, WrappedReadMemoryLinkTarget(bitsize));
         if (ordered) {
             code.DMB(oaknut::BarrierOp::ISH);
@@ -460,7 +473,11 @@ void InlinePageTableEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ct
 
     SharedLabel fallback = GenSharedLabel(), end = GenSharedLabel();
 
-    const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback);
+    if (ctx.conf.state_observe_stores_offset != 0) {
+        code.LDRB(Wscratch0, Xstate, ctx.conf.state_observe_stores_offset);
+        code.CBNZ(Wscratch0, *fallback);
+    }
+    const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback, true);
     EmitMemoryStr<bitsize>(code, Rvalue->index(), Xbase, Xoffset, ordered);
 
     ctx.deferred_emits.emplace_back([&code, &ctx, inst, Xaddr = *Xaddr, Rvalue = *Rvalue, ordered, fallback, end] {
@@ -555,6 +572,14 @@ void FastmemEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::In
 
         code.l(*fallback);
         code.MOV(Xscratch0, Xaddr);
+        if constexpr (bitsize == 32) {
+            if (ctx.conf.timed_a32_memory) {
+                const A32::LocationDescriptor start{ctx.block.Location()};
+                const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+                const auto prefix = start.SingleStepping() || start.TFlag() ? 0 : (here.PC() - start.PC()) / 4;
+                code.MOV(Xscratch1, prefix);
+            }
+        }
         EmitRelocation(code, ctx, WrappedReadMemoryLinkTarget(bitsize));
         if (ordered) {
             code.DMB(oaknut::BarrierOp::ISH);

@@ -106,6 +106,16 @@ struct Jit::Impl final {
         return current_state.Cpsr();
     }
 
+    void SetTranslationContext(std::uint32_t value) {
+        const auto mask = LocationDescriptor::TRANSLATION_CONTEXT_MASK;
+        current_state.upper_location_descriptor =
+            (current_state.upper_location_descriptor & ~mask) | ((value << 3) & mask);
+    }
+
+    void ObserveStores(bool enabled) {
+        current_state.observe_stores = static_cast<u8>(enabled);
+    }
+
     void SetCpsr(std::uint32_t value) {
         current_state.SetCpsr(value);
     }
@@ -214,6 +224,14 @@ const std::array<std::uint32_t, 64>& Jit::ExtRegs() const {
 
 std::uint32_t Jit::Cpsr() const {
     return impl->Cpsr();
+}
+
+void Jit::SetTranslationContext(std::uint32_t value) {
+    impl->SetTranslationContext(value);
+}
+
+void Jit::ObserveStores(bool enabled) {
+    impl->ObserveStores(enabled);
 }
 
 void Jit::SetCpsr(std::uint32_t value) {

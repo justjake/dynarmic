@@ -82,15 +82,7 @@ void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::Li
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::LinkBlockFast terminal, IR::LocationDescriptor initial_location, bool is_single_step) {
-    EmitSetUpperLocationDescriptor(code, ctx, terminal.next, initial_location);
-
-    if (ctx.conf.HasOptimization(OptimizationFlag::BlockLinking) && !is_single_step) {
-        EmitBlockLinkRelocation(code, ctx, terminal.next, BlockRelocationType::Branch);
-    }
-
-    code.MOV(Wscratch0, A32::LocationDescriptor{terminal.next}.PC());
-    code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
-    EmitRelocation(code, ctx, LinkTarget::ReturnToDispatcher);
+    EmitA32Terminal(code, ctx, IR::Term::LinkBlock{terminal.next}, initial_location, is_single_step);
 }
 
 void EmitA32Terminal(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Term::PopRSBHint, IR::LocationDescriptor, bool is_single_step) {
@@ -170,10 +162,15 @@ void EmitA32CheckMemoryAbort(oaknut::CodeGenerator& code, EmitContext& ctx, IR::
 
     const A32::LocationDescriptor current_location{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
 
-    code.LDAR(Xscratch0, Xhalt);
-    code.TST(Xscratch0, static_cast<u32>(HaltReason::MemoryAbort));
+    code.LDAR(Wscratch0, Xhalt);
+    code.TST(Wscratch0, static_cast<u32>(HaltReason::MemoryAbort));
     code.B(EQ, end);
     EmitSetUpperLocationDescriptor(code, ctx, current_location, ctx.block.Location());
+    const A32::LocationDescriptor start{ctx.block.Location()};
+    if (ctx.conf.enable_cycle_counting && !start.SingleStepping() && !start.TFlag()) {
+        const auto prefix = (current_location.PC() - start.PC()) / 4;
+        if (prefix != 0) code.SUB(Xticks, Xticks, prefix);
+    }
     code.MOV(Wscratch0, current_location.PC());
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
     EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
@@ -391,7 +388,8 @@ void EmitIR<IR::Opcode::A32SetCpsr>(oaknut::CodeGenerator& code, EmitContext& ct
     code.ORR(Wscratch0, Wscratch0, Wscratch1);
     code.LDR(Wscratch1, Xstate, offsetof(A32JitState, upper_location_descriptor));
     code.BFXIL(Wscratch0, Wcpsr, 5, 1);
-    code.AND(Wscratch1, Wscratch1, 0xFFFF0000);
+    code.AND(Wscratch1, Wscratch1, 0xffff00ff);
+    code.AND(Wscratch1, Wscratch1, 0xfffffff8);
     code.ORR(Wscratch0, Wscratch0, Wscratch1);
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, upper_location_descriptor));
 }

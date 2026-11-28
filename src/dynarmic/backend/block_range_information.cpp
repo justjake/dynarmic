@@ -5,7 +5,6 @@
 
 #include "dynarmic/backend/block_range_information.h"
 
-#include <boost/icl/interval_map.hpp>
 #include <boost/icl/interval_set.hpp>
 #include <mcl/stdint.hpp>
 #include <tsl/robin_set.h>
@@ -14,22 +13,32 @@ namespace Dynarmic::Backend {
 
 template<typename ProgramCounterType>
 void BlockRangeInformation<ProgramCounterType>::AddRange(boost::icl::discrete_interval<ProgramCounterType> range, IR::LocationDescriptor location) {
-    block_ranges.add(std::make_pair(range, std::set<IR::LocationDescriptor>{location}));
+    if (boost::icl::is_empty(range)) return;
+    const auto first = boost::icl::first(range);
+    const auto last = boost::icl::last(range);
+    for (auto page = first >> page_shift; page <= (last >> page_shift); ++page) {
+        pages[page].push_back({first, last, location});
+    }
 }
 
 template<typename ProgramCounterType>
 void BlockRangeInformation<ProgramCounterType>::ClearCache() {
-    block_ranges.clear();
+    pages.clear();
 }
 
 template<typename ProgramCounterType>
 tsl::robin_set<IR::LocationDescriptor> BlockRangeInformation<ProgramCounterType>::InvalidateRanges(const boost::icl::interval_set<ProgramCounterType>& ranges) {
     tsl::robin_set<IR::LocationDescriptor> erase_locations;
     for (auto invalidate_interval : ranges) {
-        auto pair = block_ranges.equal_range(invalidate_interval);
-        for (auto it = pair.first; it != pair.second; ++it) {
-            for (const auto& descriptor : it->second) {
-                erase_locations.insert(descriptor);
+        const auto first = boost::icl::first(invalidate_interval);
+        const auto last = boost::icl::last(invalidate_interval);
+        const auto last_page = last >> page_shift;
+        for (auto page = pages.lower_bound(first >> page_shift);
+             page != pages.end() && page->first <= last_page; ++page) {
+            for (const auto& block : page->second) {
+                if (block.first <= last && block.last >= first) {
+                    erase_locations.insert(block.location);
+                }
             }
         }
     }
