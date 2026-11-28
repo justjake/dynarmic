@@ -476,6 +476,9 @@ void InlinePageTableEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ct
     if (ctx.conf.state_observe_stores_offset != 0) {
         code.LDRB(Wscratch0, Xstate, ctx.conf.state_observe_stores_offset);
         code.CBNZ(Wscratch0, *fallback);
+        code.LDR(Xscratch0, Xstate, ctx.conf.state_store_guard_offset);
+        code.LDRB(Wscratch0, Xscratch0);
+        code.CBNZ(Wscratch0, *fallback);
     }
     const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback, true);
     EmitMemoryStr<bitsize>(code, Rvalue->index(), Xbase, Xoffset, ordered);

@@ -94,6 +94,9 @@ void EmitIR<IR::Opcode::CallHostFunction>(oaknut::CodeGenerator& code, EmitConte
             if (ctx.conf.state_observe_stores_offset != 0) {
                 code.LDRB(Wscratch0, Xstate, ctx.conf.state_observe_stores_offset);
                 code.CBNZ(Wscratch0, slow);
+                code.LDR(Xscratch0, Xstate, ctx.conf.state_store_guard_offset);
+                code.LDRB(Wscratch0, Xscratch0);
+                code.CBNZ(Wscratch0, slow);
             }
         }
         code.AND(Wscratch1, Wscratch1, 4095);

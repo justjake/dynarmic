@@ -73,7 +73,9 @@ struct Jit::Impl final {
     }
 
     void Reset() {
+        const auto store_guard = current_state.store_guard;
         current_state = {};
+        current_state.store_guard = store_guard;
     }
 
     void HaltExecution(HaltReason hr) {
@@ -114,6 +116,10 @@ struct Jit::Impl final {
 
     void ObserveStores(bool enabled) {
         current_state.observe_stores = static_cast<u8>(enabled);
+    }
+
+    void SetStoreGuard(const volatile std::uint8_t* guard) {
+        current_state.store_guard = guard ? guard : &A32JitState::no_store_guard;
     }
 
     void SetCpsr(std::uint32_t value) {
@@ -232,6 +238,10 @@ void Jit::SetTranslationContext(std::uint32_t value) {
 
 void Jit::ObserveStores(bool enabled) {
     impl->ObserveStores(enabled);
+}
+
+void Jit::SetStoreGuard(const volatile std::uint8_t* guard) {
+    impl->SetStoreGuard(guard);
 }
 
 void Jit::SetCpsr(std::uint32_t value) {

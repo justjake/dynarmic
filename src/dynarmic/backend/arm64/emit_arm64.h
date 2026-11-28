@@ -123,6 +123,7 @@ struct EmitConfig {
     bool check_halt_on_memory_access;
     bool timed_a32_memory = false;
     size_t state_observe_stores_offset;
+    size_t state_store_guard_offset;
 
     // Page table
     u64 page_table_pointer;

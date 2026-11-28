@@ -75,6 +75,9 @@ public:
     void SetCpsr(std::uint32_t value);
     void SetTranslationContext(std::uint32_t value);
     void ObserveStores(bool enabled);
+    /// Also take the store fallback while `*guard` is nonzero. Another thread
+    /// may raise it; the byte must outlive the Jit or a later call.
+    void SetStoreGuard(const volatile std::uint8_t* guard);
 
     /// View and modify FPSCR.
     std::uint32_t Fpscr() const;

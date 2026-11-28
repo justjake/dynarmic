@@ -31,6 +31,11 @@ struct A32JitState {
 
     u32 exclusive_state = 0;
     u8 observe_stores = 0;
+    /// A second store guard the embedder may share with other threads.
+    /// Native stores take the fallback while either guard is nonzero.
+    const volatile u8* store_guard = &no_store_guard;
+
+    static constexpr u8 no_store_guard = 0;
 
     u32 Cpsr() const;
     void SetCpsr(u32 cpsr);
