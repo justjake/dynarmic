@@ -6,6 +6,7 @@
 #include "dynarmic/backend/x64/a32_emit_x64.h"
 
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -122,6 +123,7 @@ A32EmitX64::BlockDescriptor A32EmitX64::Emit(IR::Block& block) {
     const u8* const entrypoint = code.getCurr();
 
     EmitCondPrelude(ctx);
+    EmitCheckCycleBudget(ctx, block.CycleCount());
 
     for (auto iter = block.begin(); iter != block.end(); ++iter) {
         IR::Inst* inst = &*iter;
@@ -189,6 +191,21 @@ void A32EmitX64::InvalidateCacheRanges(const boost::icl::interval_set<u32>& rang
     InvalidateBasicBlocks(block_ranges.InvalidateRanges(ranges));
 }
 
+void A32EmitX64::EmitCheckCycleBudget(const A32EmitContext& ctx, size_t cycles) {
+    if (!conf.enable_cycle_counting || !conf.check_cycle_budget || ctx.IsSingleStep() || cycles == 0) {
+        return;
+    }
+
+    ASSERT(cycles < std::numeric_limits<s32>::max());
+    Xbyak::Label fits;
+    code.cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], static_cast<u32>(cycles));
+    code.jge(fits);
+    // Linked blocks can reach this entry without updating the stored guest PC.
+    code.mov(MJitStateReg(A32::Reg::PC), ctx.Location().PC());
+    code.ForceReturnFromRunCode();
+    code.L(fits);
+}
+
 void A32EmitX64::EmitCondPrelude(const A32EmitContext& ctx) {
     if (ctx.block.GetCondition() == IR::Cond::AL) {
         ASSERT(!ctx.block.HasConditionFailedLocation());
@@ -199,6 +216,7 @@ void A32EmitX64::EmitCondPrelude(const A32EmitContext& ctx) {
 
     Xbyak::Label pass = EmitCond(ctx.block.GetCondition());
     if (conf.enable_cycle_counting) {
+        EmitCheckCycleBudget(ctx, ctx.block.ConditionFailedCycleCount());
         EmitAddCycles(ctx.block.ConditionFailedCycleCount());
     }
     EmitTerminal(IR::Term::LinkBlock{ctx.block.ConditionFailedLocation()}, ctx.Location().SetSingleStepping(false), ctx.IsSingleStep());

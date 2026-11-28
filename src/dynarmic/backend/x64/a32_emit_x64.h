@@ -59,6 +59,7 @@ protected:
     A32::Jit* jit_interface;
     BlockRangeInformation<u32> block_ranges;
 
+    void EmitCheckCycleBudget(const A32EmitContext& ctx, size_t cycles);
     void EmitCondPrelude(const A32EmitContext& ctx);
 
     struct FastDispatchEntry {
