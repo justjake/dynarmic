@@ -486,6 +486,8 @@ EmitConfig A32AddressSpace::GetEmitConfig() {
         .timed_a32_memory = conf.enable_cycle_counting,
         .state_observe_stores_offset = conf.guard_native_writes ? offsetof(A32JitState, observe_stores) : 0,
         .state_store_guard_offset = conf.guard_native_writes ? offsetof(A32JitState, store_guard) : 0,
+        .state_access_ticks_offset = conf.record_access_position ? offsetof(A32JitState, access_ticks_remaining) : 0,
+        .state_access_pc_offset = conf.record_access_position ? offsetof(A32JitState, regs) + sizeof(u32) * 15 : 0,
 
         .page_table_pointer = mcl::bit_cast<u64>(conf.page_table),
         .page_table_address_space_bits = 32,

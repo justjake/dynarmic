@@ -124,6 +124,8 @@ struct EmitConfig {
     bool timed_a32_memory = false;
     size_t state_observe_stores_offset;
     size_t state_store_guard_offset;
+    size_t state_access_ticks_offset = 0;
+    size_t state_access_pc_offset = 0;
 
     // Page table
     u64 page_table_pointer;

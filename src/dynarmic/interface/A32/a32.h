@@ -75,6 +75,10 @@ public:
     void SetCpsr(std::uint32_t value);
     void SetTranslationContext(std::uint32_t value);
     void ObserveStores(bool enabled);
+    /// Inside a memory callback with UserConfig::record_access_position: the
+    /// ticks remaining before the accessing instruction (its PC is in R15),
+    /// or ~0 when its position in the block is unknown.
+    std::uint64_t AccessTicksRemaining() const;
     /// Also take the store fallback while `*guard` is nonzero. Another thread
     /// may raise it; the byte must outlive the Jit or a later call.
     void SetStoreGuard(const volatile std::uint8_t* guard);

@@ -118,6 +118,10 @@ struct Jit::Impl final {
         current_state.observe_stores = static_cast<u8>(enabled);
     }
 
+    std::uint64_t AccessTicksRemaining() const {
+        return current_state.access_ticks_remaining;
+    }
+
     void SetStoreGuard(const volatile std::uint8_t* guard) {
         current_state.store_guard = guard ? guard : &A32JitState::no_store_guard;
     }
@@ -238,6 +242,10 @@ void Jit::SetTranslationContext(std::uint32_t value) {
 
 void Jit::ObserveStores(bool enabled) {
     impl->ObserveStores(enabled);
+}
+
+std::uint64_t Jit::AccessTicksRemaining() const {
+    return impl->AccessTicksRemaining();
 }
 
 void Jit::SetStoreGuard(const volatile std::uint8_t* guard) {

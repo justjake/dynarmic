@@ -30,6 +30,9 @@ struct A32JitState {
     alignas(16) std::array<u32, 64> ext_regs{};
 
     u32 exclusive_state = 0;
+    /// Ticks remaining before the instruction of the current memory callback,
+    /// or ~0 when its position in the block is unknown.
+    u64 access_ticks_remaining = ~u64(0);
     u8 observe_stores = 0;
     /// A second store guard the embedder may share with other threads.
     /// Native stores take the fallback while either guard is nonzero.

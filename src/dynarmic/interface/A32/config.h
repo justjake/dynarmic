@@ -253,6 +253,11 @@ struct UserConfig {
     /// AddTicks and GetTicksRemaining are never called, and no cycle counting is done.
     bool enable_cycle_counting = true;
     bool guard_native_writes = false;
+    /// Before each memory callback, record in the JIT state the instruction's
+    /// PC and the ticks remaining before it (see Jit::AccessTicksRemaining),
+    /// so a callback can serve the access at its exact position. Requires
+    /// enable_cycle_counting.
+    bool record_access_position = false;
 
     /// This option relates to the CPSR.E flag. Enabling this option disables modification
     /// of CPSR.E by the emulated program, forcing it to 0.

@@ -129,12 +129,35 @@ LinkTarget ExclusiveWriteMemoryLinkTarget(size_t bitsize) {
     UNREACHABLE();
 }
 
+// Record the accessing instruction's PC and the ticks remaining before it,
+// for an embedder that serves the access at its exact position. Ticks are
+// charged at block end, so the instructions before it in the block are
+// subtracted; a Thumb prefix has no fixed width and is reported unknown.
+static void EmitRecordAccessPosition(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    if (ctx.conf.state_access_ticks_offset == 0) {
+        return;
+    }
+    const A32::LocationDescriptor start{ctx.block.Location()};
+    const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+    if (start.SingleStepping() || (start.TFlag() && here.PC() != start.PC())) {
+        code.MOV(Xscratch0, ~u64(0));
+    } else if (const u64 prefix = start.TFlag() ? 0 : (here.PC() - start.PC()) / 4; prefix != 0) {
+        code.SUB(Xscratch0, Xticks, prefix);
+    } else {
+        code.MOV(Xscratch0, Xticks);
+    }
+    code.STR(Xscratch0, Xstate, ctx.conf.state_access_ticks_offset);
+    code.MOV(Wscratch0, here.PC());
+    code.STR(Wscratch0, Xstate, ctx.conf.state_access_pc_offset);
+}
+
 template<size_t bitsize>
 void CallbackOnlyEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
     ctx.reg_alloc.PrepareForCall({}, args[1]);
     const bool ordered = IsOrdered(args[2].GetImmediateAccType());
 
+    EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ReadMemoryLinkTarget(bitsize));
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
@@ -156,6 +179,7 @@ void CallbackOnlyEmitExclusiveReadMemory(oaknut::CodeGenerator& code, EmitContex
 
     code.MOV(Wscratch0, 1);
     code.STRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
+    EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveReadMemoryLinkTarget(bitsize));
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
@@ -178,6 +202,7 @@ void CallbackOnlyEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ctx, 
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
+    EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, WriteMemoryLinkTarget(bitsize));
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
@@ -199,6 +224,7 @@ void CallbackOnlyEmitExclusiveWriteMemory(oaknut::CodeGenerator& code, EmitConte
     code.LDRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
     code.CBZ(Wscratch0, end);
     code.STRB(WZR, Xstate, ctx.conf.state_exclusive_state_offset);
+    EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveWriteMemoryLinkTarget(bitsize));
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
@@ -430,6 +456,7 @@ void InlinePageTableEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx
 
     ctx.deferred_emits.emplace_back([&code, &ctx, inst, Xaddr = *Xaddr, Rvalue = *Rvalue, ordered, fallback, end] {
         code.l(*fallback);
+        EmitRecordAccessPosition(code, ctx, inst);
         code.MOV(Xscratch0, Xaddr);
         if constexpr (bitsize == 32) {
             if (ctx.conf.timed_a32_memory) {
@@ -485,6 +512,7 @@ void InlinePageTableEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ct
 
     ctx.deferred_emits.emplace_back([&code, &ctx, inst, Xaddr = *Xaddr, Rvalue = *Rvalue, ordered, fallback, end] {
         code.l(*fallback);
+        EmitRecordAccessPosition(code, ctx, inst);
         if constexpr (bitsize == 128) {
             code.MOV(Xscratch0, Xaddr);
             code.MOV(Q0.B16(), Rvalue.B16());
@@ -574,6 +602,7 @@ void FastmemEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::In
             });
 
         code.l(*fallback);
+        EmitRecordAccessPosition(code, ctx, inst);
         code.MOV(Xscratch0, Xaddr);
         if constexpr (bitsize == 32) {
             if (ctx.conf.timed_a32_memory) {
@@ -632,6 +661,7 @@ void FastmemEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::I
             });
 
         code.l(*fallback);
+        EmitRecordAccessPosition(code, ctx, inst);
         if constexpr (bitsize == 128) {
             code.MOV(Xscratch0, Xaddr);
             code.MOV(Q0.B16(), Rvalue.B16());
