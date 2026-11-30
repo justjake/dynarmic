@@ -76,6 +76,14 @@ void EmitX64::EmitCallHostFunction(EmitContext& ctx, IR::Inst* inst) {
     code.call(rax);
 }
 
+void EmitX64::EmitLoadHostU32(EmitContext& ctx, IR::Inst* inst) {
+    const auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    const Xbyak::Reg64 reg = ctx.reg_alloc.ScratchGpr();
+    code.mov(reg, args[0].GetImmediateU64());
+    code.mov(reg.cvt32(), dword[reg]);
+    ctx.reg_alloc.DefineValue(inst, reg.cvt32());
+}
+
 void EmitX64::PushRSBHelper(Xbyak::Reg64 loc_desc_reg, Xbyak::Reg64 index_reg, IR::LocationDescriptor target) {
     using namespace Xbyak::util;
 

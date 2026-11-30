@@ -398,6 +398,7 @@ public:
     void CallHostFunction(void (*fn)(u64), const U64& arg1);
     void CallHostFunction(void (*fn)(u64, u64), const U64& arg1, const U64& arg2);
     void CallHostFunction(void (*fn)(u64, u64, u64), const U64& arg1, const U64& arg2, const U64& arg3);
+    U32 LoadHostU32(const u32* address);
 
     void SetTerm(const Terminal& terminal);
 

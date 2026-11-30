@@ -2879,6 +2879,10 @@ void IREmitter::CallHostFunction(void (*fn)(u64, u64), const U64& arg1, const U6
     Inst(Opcode::CallHostFunction, Imm64(mcl::bit_cast<u64>(fn)), arg1, arg2, Value{});
 }
 
+U32 IREmitter::LoadHostU32(const u32* address) {
+    return Inst<U32>(Opcode::LoadHostU32, Imm64(mcl::bit_cast<u64>(address)));
+}
+
 void IREmitter::CallHostFunction(void (*fn)(u64, u64, u64), const U64& arg1, const U64& arg2, const U64& arg3) {
     Inst(Opcode::CallHostFunction, Imm64(mcl::bit_cast<u64>(fn)), arg1, arg2, arg3);
 }

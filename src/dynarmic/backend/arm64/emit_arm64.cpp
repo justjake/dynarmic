@@ -110,6 +110,15 @@ void EmitIR<IR::Opcode::CallHostFunction>(oaknut::CodeGenerator& code, EmitConte
 }
 
 template<>
+void EmitIR<IR::Opcode::LoadHostU32>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    const auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    auto value = ctx.reg_alloc.WriteW(inst);
+    RegAlloc::Realize(value);
+    code.MOV(Xscratch0, args[0].GetImmediateU64());
+    code.LDR(*value, Xscratch0);
+}
+
+template<>
 void EmitIR<IR::Opcode::PushRSB>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     if (!ctx.conf.HasOptimization(OptimizationFlag::ReturnStackBuffer)) {
         return;
