@@ -29,7 +29,7 @@ struct TranslatorVisitor final {
     bool DecodeError();
     bool ReservedValue();
     bool UnallocatedEncoding();
-    bool RaiseException(Exception exception);
+    bool RaiseException(Exception exception, u32 instruction = 0);
 
     struct BitMasks {
         u64 wmask, tmask;

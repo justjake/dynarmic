@@ -494,6 +494,13 @@ void A64EmitX64::EmitA64ExceptionRaised(A64EmitContext& ctx, IR::Inst* inst) {
     ASSERT(args[0].IsImmediate() && args[1].IsImmediate());
     const u64 pc = args[0].GetImmediateU64();
     const u64 exception = args[1].GetImmediateU64();
+    if (const auto instruction = args[2].GetImmediateU32(); instruction != 0) {
+        Devirtualize<&A64::UserCallbacks::SystemInstructionRaised>(conf.callbacks).EmitCall(code, [&](RegList param) {
+            code.mov(param[0], pc);
+            code.mov(param[1], instruction);
+        });
+        return;
+    }
     Devirtualize<&A64::UserCallbacks::ExceptionRaised>(conf.callbacks).EmitCall(code, [&](RegList param) {
         code.mov(param[0], pc);
         code.mov(param[1], exception);

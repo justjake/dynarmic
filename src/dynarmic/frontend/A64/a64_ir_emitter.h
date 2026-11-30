@@ -41,7 +41,7 @@ public:
     void SetNZCV(const IR::NZCV& nzcv);
 
     void CallSupervisor(u32 imm);
-    void ExceptionRaised(Exception exception);
+    void ExceptionRaised(Exception exception, u32 instruction = 0);
     void DataCacheOperationRaised(DataCacheOperation op, const IR::U64& value);
     void InstructionCacheOperationRaised(InstructionCacheOperation op, const IR::U64& value);
     void DataSynchronizationBarrier();

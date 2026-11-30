@@ -336,13 +336,14 @@ IR::Block A64AddressSpace::GenerateIR(IR::LocationDescriptor descriptor) const {
                                          .coherent_el1_data_cache = conf.coherent_el1_data_cache});
 
     Optimization::A64CallbackConfigPass(ir_block, conf);
-    if (conf.HasOptimization(OptimizationFlag::GetSetElimination) && !conf.check_halt_on_memory_access) {
-        Optimization::A64GetSetElimination(ir_block);
-        Optimization::DeadCodeElimination(ir_block);
+    const bool precise = conf.check_halt_on_memory_access;
+    if (conf.HasOptimization(OptimizationFlag::GetSetElimination)) {
+        Optimization::A64GetSetElimination(ir_block, precise);
+        Optimization::DeadCodeElimination(ir_block, precise);
     }
     if (conf.HasOptimization(OptimizationFlag::ConstProp)) {
         Optimization::ConstantPropagation(ir_block);
-        Optimization::DeadCodeElimination(ir_block);
+        Optimization::DeadCodeElimination(ir_block, precise);
     }
     if (conf.HasOptimization(OptimizationFlag::MiscIROpt)) {
         Optimization::A64MergeInterpretBlocksPass(ir_block, conf.callbacks);
@@ -398,6 +399,7 @@ void A64AddressSpace::EmitPrelude() {
     prelude_info.exclusive_write_memory_128 = EmitExclusiveWrite128CallTrampoline(code, conf);
     prelude_info.call_svc = EmitCallTrampoline<&A64::UserCallbacks::CallSVC>(code, conf.callbacks);
     prelude_info.exception_raised = EmitCallTrampoline<&A64::UserCallbacks::ExceptionRaised>(code, conf.callbacks);
+    prelude_info.system_instruction_raised = EmitCallTrampoline<&A64::UserCallbacks::SystemInstructionRaised>(code, conf.callbacks);
     prelude_info.isb_raised = EmitCallTrampoline<&A64::UserCallbacks::InstructionSynchronizationBarrierRaised>(code, conf.callbacks);
     prelude_info.ic_raised = EmitCallTrampoline<&A64::UserCallbacks::InstructionCacheOperationRaised>(code, conf.callbacks);
     prelude_info.dc_raised = EmitCallTrampoline<&A64::UserCallbacks::DataCacheOperationRaised>(code, conf.callbacks);

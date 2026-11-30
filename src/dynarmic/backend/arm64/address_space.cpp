@@ -246,6 +246,9 @@ void AddressSpace::Link(const EmittedBlockInfo& block_info) {
         case LinkTarget::ExceptionRaised:
             c.BL(prelude_info.exception_raised);
             break;
+        case LinkTarget::SystemInstructionRaised:
+            c.BL(prelude_info.system_instruction_raised);
+            break;
         case LinkTarget::InstructionSynchronizationBarrierRaised:
             c.BL(prelude_info.isb_raised);
             break;

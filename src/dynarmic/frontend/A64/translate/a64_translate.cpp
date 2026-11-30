@@ -80,7 +80,7 @@ IR::Block Translate(LocationDescriptor descriptor, MemoryReadCodeFuncType memory
                 break;
             }
             if (system) {
-                should_continue = visitor.RaiseException(Exception::SystemInstruction);
+                should_continue = visitor.RaiseException(Exception::SystemInstruction, *instruction);
             } else if (auto decoder = Decode<TranslatorVisitor>(*instruction)) {
                 should_continue = decoder->get().call(visitor, *instruction);
             } else {

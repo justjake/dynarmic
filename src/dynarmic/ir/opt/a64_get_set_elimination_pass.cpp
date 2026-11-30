@@ -15,7 +15,7 @@
 
 namespace Dynarmic::Optimization {
 
-void A64GetSetElimination(IR::Block& block) {
+void A64GetSetElimination(IR::Block& block, bool precise_memory) {
     using Iterator = IR::Block::iterator;
 
     enum class TrackingType {
@@ -144,10 +144,13 @@ void A64GetSetElimination(IR::Block& block) {
             break;
         }
         default: {
-            if (inst->ReadsFromCPSR() || inst->WritesToCPSR()) {
+            // A memory callback can abort here, with all earlier guest
+            // registers visible to the embedder.
+            const bool memory_boundary = precise_memory && inst->IsMemoryReadOrWrite();
+            if (memory_boundary || inst->ReadsFromCPSR() || inst->WritesToCPSR()) {
                 nzcv_info = {};
             }
-            if (inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister()) {
+            if (memory_boundary || inst->ReadsFromCoreRegister() || inst->WritesToCoreRegister()) {
                 reg_info = {};
                 vec_info = {};
                 sp_info = {};

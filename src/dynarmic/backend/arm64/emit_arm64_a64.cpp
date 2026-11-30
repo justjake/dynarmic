@@ -416,8 +416,13 @@ void EmitIR<IR::Opcode::A64ExceptionRaised>(oaknut::CodeGenerator& code, EmitCon
     }
 
     code.MOV(X1, args[0].GetImmediateU64());
-    code.MOV(X2, args[1].GetImmediateU64());
-    EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
+    if (const auto instruction = args[2].GetImmediateU32(); instruction != 0) {
+        code.MOV(W2, instruction);
+        EmitRelocation(code, ctx, LinkTarget::SystemInstructionRaised);
+    } else {
+        code.MOV(X2, args[1].GetImmediateU64());
+        EmitRelocation(code, ctx, LinkTarget::ExceptionRaised);
+    }
 
     if (ctx.conf.enable_cycle_counting) {
         EmitRelocation(code, ctx, LinkTarget::GetTicksRemaining);

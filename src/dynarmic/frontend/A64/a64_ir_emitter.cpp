@@ -46,8 +46,8 @@ void IREmitter::CallSupervisor(u32 imm) {
     Inst(Opcode::A64CallSupervisor, Imm32(imm));
 }
 
-void IREmitter::ExceptionRaised(Exception exception) {
-    Inst(Opcode::A64ExceptionRaised, Imm64(PC()), Imm64(static_cast<u64>(exception)));
+void IREmitter::ExceptionRaised(Exception exception, u32 instruction) {
+    Inst(Opcode::A64ExceptionRaised, Imm64(PC()), Imm64(static_cast<u64>(exception)), Imm32(instruction));
 }
 
 void IREmitter::DataCacheOperationRaised(DataCacheOperation op, const IR::U64& value) {

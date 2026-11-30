@@ -76,6 +76,7 @@ enum class LinkTarget {
     ExclusiveWriteMemory128,
     CallSVC,
     ExceptionRaised,
+    SystemInstructionRaised,
     InstructionSynchronizationBarrierRaised,
     InstructionCacheOperationRaised,
     DataCacheOperationRaised,

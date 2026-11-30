@@ -129,6 +129,7 @@ protected:
 
         void* call_svc;
         void* exception_raised;
+        void* system_instruction_raised;
         void* dc_raised;
         void* ic_raised;
         void* isb_raised;
