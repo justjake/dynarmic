@@ -12,7 +12,9 @@ extern "C" void fujimod_dynarmic_guard_transfer(std::uint64_t ctx, std::uint64_t
 
 #include "dynarmic/backend/arm64/abi.h"
 #include "dynarmic/backend/arm64/a32_jitstate.h"
+#include "dynarmic/backend/arm64/a64_jitstate.h"
 #include "dynarmic/frontend/A32/a32_location_descriptor.h"
+#include "dynarmic/frontend/A64/a64_location_descriptor.h"
 #include "dynarmic/backend/arm64/emit_context.h"
 #include "dynarmic/backend/arm64/fpsr_manager.h"
 #include "dynarmic/backend/arm64/reg_alloc.h"
@@ -278,14 +280,31 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
 
     ebi.entry_point = code.xptr<CodePtr>();
 
-    const A32::LocationDescriptor location{block.Location()};
-    const auto check_budget = [&](u64 cost) {
-        if (!conf.enable_cycle_counting || location.SingleStepping() || cost == 0) return;
-        oaknut::Label fits;
-        code.CMP(Xticks, cost);
-        code.B(GE, fits);
-        code.MOV(Wscratch0, location.PC());
-        code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+    const auto location = block.Location();
+    const bool single_step = conf.guest_a64 ? A64::LocationDescriptor{location}.SingleStepping()
+                                            : A32::LocationDescriptor{location}.SingleStepping();
+    const auto check_entry = [&](u64 cost) {
+        const bool budget = conf.enable_cycle_counting && !single_step && cost != 0;
+        const bool halt = conf.check_halt_at_block_entry && !single_step;
+        if (!budget && !halt) return;
+        oaknut::Label refused, fits;
+        if (budget) {
+            code.CMP(Xticks, cost);
+            if (halt) code.B(LT, refused);
+            else code.B(GE, fits);
+        }
+        if (halt) {
+            code.LDAR(Wscratch0, Xhalt);
+            code.CBZ(Wscratch0, fits);
+        }
+        code.l(refused);
+        if (conf.guest_a64) {
+            code.MOV(Xscratch0, A64::LocationDescriptor{location}.PC());
+            code.STR(Xscratch0, Xstate, offsetof(A64JitState, pc));
+        } else {
+            code.MOV(Wscratch0, A32::LocationDescriptor{location}.PC());
+            code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);
+        }
         EmitRelocation(code, ctx, LinkTarget::ReturnFromRunCode);
         code.l(fits);
     };
@@ -296,14 +315,14 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
         oaknut::Label pass;
 
         pass = conf.emit_cond(code, ctx, ctx.block.GetCondition());
-        check_budget(ctx.block.ConditionFailedCycleCount());
+        check_entry(ctx.block.ConditionFailedCycleCount());
         EmitAddCycles(code, ctx, ctx.block.ConditionFailedCycleCount());
         conf.emit_condition_failed_terminal(code, ctx);
 
         code.l(pass);
     }
 
-    check_budget(block.CycleCount());
+    check_entry(block.CycleCount());
     for (auto iter = block.begin(); iter != block.end(); ++iter) {
         IR::Inst* inst = &*iter;
 

@@ -14,6 +14,9 @@
 namespace Dynarmic::A64 {
 
 bool TranslatorVisitor::InterpretThisInstruction() {
+    if (options.hook_system_instructions) {
+        return RaiseException(Exception::UnsupportedInstruction);
+    }
     ir.SetTerm(IR::Term::Interpret(*ir.current_location));
     return false;
 }

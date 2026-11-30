@@ -49,6 +49,11 @@ enum class Exception {
     /// Attempted to execute a code block at an address for which MemoryReadCode returned std::nullopt.
     /// (Intended to be used to emulate memory protection faults.)
     NoExecuteFault,
+    /// An opt-in system instruction reached its execution boundary. This
+    /// notifies the embedder at its original PC before applying its effects.
+    SystemInstruction,
+    /// The native backend has no implementation for this instruction.
+    UnsupportedInstruction,
 };
 
 enum class DataCacheOperation {
@@ -177,6 +182,12 @@ struct UserConfig {
     /// instruction is executed.
     bool hook_hint_instructions = false;
 
+    /// Route privileged register and system operations through
+    /// ExceptionRaised(SystemInstruction). Each such operation and each
+    /// timing hint starts its own block. At callback entry PC points to
+    /// the next instruction, and the callback is given the original PC.
+    bool hook_system_instructions = false;
+
     /// Counter-timer frequency register. The value of the register is not interpreted by
     /// dynarmic.
     std::uint32_t cntfrq_el0 = 600000000;
@@ -280,6 +291,10 @@ struct UserConfig {
     /// This allows accurately emulating protection fault handlers. If true, we check
     /// for exit after every data memory access by the emulated program.
     bool check_halt_on_memory_access = false;
+
+    /// Publish the instruction PC and pre-instruction budget to data memory
+    /// callbacks on the ARM64 host backend.
+    bool track_memory_access = false;
 
     /// This option allows you to disable cycle counting. If this is set to false,
     /// AddTicks and GetTicksRemaining are never called, and no cycle counting is done.

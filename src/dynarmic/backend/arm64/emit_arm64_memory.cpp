@@ -18,6 +18,7 @@
 #include "dynarmic/backend/arm64/fpsr_manager.h"
 #include "dynarmic/backend/arm64/reg_alloc.h"
 #include "dynarmic/frontend/A32/a32_location_descriptor.h"
+#include "dynarmic/frontend/A64/a64_location_descriptor.h"
 #include "dynarmic/ir/acc_type.h"
 #include "dynarmic/ir/basic_block.h"
 #include "dynarmic/ir/microinstruction.h"
@@ -137,6 +138,20 @@ static void EmitRecordAccessPosition(oaknut::CodeGenerator& code, EmitContext& c
     if (ctx.conf.state_access_ticks_offset == 0) {
         return;
     }
+    if (ctx.conf.guest_a64) {
+        const A64::LocationDescriptor start{ctx.block.Location()};
+        const A64::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+        const u64 prefix = (here.PC() - start.PC()) / 4;
+        if (prefix != 0) {
+            code.SUB(Xscratch0, Xticks, prefix);
+            code.STR(Xscratch0, Xstate, ctx.conf.state_access_ticks_offset);
+        } else {
+            code.STR(Xticks, Xstate, ctx.conf.state_access_ticks_offset);
+        }
+        code.MOV(Xscratch0, here.PC());
+        code.STR(Xscratch0, Xstate, ctx.conf.state_access_pc_offset);
+        return;
+    }
     const A32::LocationDescriptor start{ctx.block.Location()};
     const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
     if (start.SingleStepping() || (start.TFlag() && here.PC() != start.PC())) {
@@ -151,6 +166,14 @@ static void EmitRecordAccessPosition(oaknut::CodeGenerator& code, EmitContext& c
     code.STR(Wscratch0, Xstate, ctx.conf.state_access_pc_offset);
 }
 
+static void EmitCallbackAbortCheck(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    if (ctx.conf.guest_a64 && ctx.conf.check_halt_on_memory_access) {
+        oaknut::Label completed;
+        ctx.conf.emit_check_memory_abort(code, ctx, inst, completed);
+        code.l(completed);
+    }
+}
+
 template<size_t bitsize>
 void CallbackOnlyEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
@@ -159,6 +182,7 @@ void CallbackOnlyEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, I
 
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ReadMemoryLinkTarget(bitsize));
+    EmitCallbackAbortCheck(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -181,6 +205,7 @@ void CallbackOnlyEmitExclusiveReadMemory(oaknut::CodeGenerator& code, EmitContex
     code.STRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveReadMemoryLinkTarget(bitsize));
+    EmitCallbackAbortCheck(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -204,6 +229,7 @@ void CallbackOnlyEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ctx, 
     }
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, WriteMemoryLinkTarget(bitsize));
+    EmitCallbackAbortCheck(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
@@ -226,6 +252,7 @@ void CallbackOnlyEmitExclusiveWriteMemory(oaknut::CodeGenerator& code, EmitConte
     code.STRB(WZR, Xstate, ctx.conf.state_exclusive_state_offset);
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveWriteMemoryLinkTarget(bitsize));
+    EmitCallbackAbortCheck(code, ctx, inst);
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }

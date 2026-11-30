@@ -140,6 +140,13 @@ struct Jit::Impl final {
         current_state.cpsr_nzcv = value;
     }
 
+    std::optional<MemoryAccessPosition> GetMemoryAccessPosition() const {
+        if (!conf.track_memory_access || !conf.enable_cycle_counting || !is_executing) {
+            return std::nullopt;
+        }
+        return MemoryAccessPosition{current_state.access_pc, current_state.access_ticks_remaining};
+    }
+
     void ClearExclusiveState() {
         current_state.exclusive_state = false;
     }
@@ -302,6 +309,10 @@ std::uint32_t Jit::GetPstate() const {
 
 void Jit::SetPstate(std::uint32_t value) {
     impl->SetPstate(value);
+}
+
+std::optional<MemoryAccessPosition> Jit::GetMemoryAccessPosition() const {
+    return impl->GetMemoryAccessPosition();
 }
 
 void Jit::ClearExclusiveState() {

@@ -18,6 +18,11 @@
 namespace Dynarmic {
 namespace A64 {
 
+struct MemoryAccessPosition {
+    std::uint64_t pc;
+    std::uint64_t ticks_remaining;
+};
+
 class Jit final {
 public:
     explicit Jit(UserConfig conf);
@@ -109,6 +114,10 @@ public:
     std::uint32_t GetPstate() const;
     /// Modify PSTATE
     void SetPstate(std::uint32_t value);
+
+    /// With track_memory_access and cycle counting enabled, read the position
+    /// of the current data access from inside its callback on an ARM64 host.
+    std::optional<MemoryAccessPosition> GetMemoryAccessPosition() const;
 
     /// Clears exclusive state for this core.
     void ClearExclusiveState();

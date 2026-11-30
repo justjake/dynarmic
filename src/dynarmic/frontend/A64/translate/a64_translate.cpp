@@ -12,19 +12,63 @@
 #include "dynarmic/ir/terminal.h"
 
 namespace Dynarmic::A64 {
+namespace {
+
+bool IsDelegatedSystemInstruction(u32 instruction) {
+    if ((instruction & 0xffd00000) == 0xd5100000) { // MRS/MSR (register)
+        switch ((instruction >> 5) & 0xffff) {
+        case 0xda10: // NZCV
+        case 0xda20: // FPCR
+        case 0xda21: // FPSR
+        case 0xde82: // TPIDR_EL0
+        case 0xde83: // TPIDRRO_EL0
+            return false;
+        default:
+            return true;
+        }
+    }
+    return instruction == 0xd69f03e0                            // ERET
+        || (instruction & 0xffd80000) == 0xd5080000             // SYS/SYSL
+        || (instruction & 0xfff8f01f) == 0xd500401f;            // MSR (immediate)
+}
+
+bool IsTimingHint(u32 instruction) {
+    switch (instruction) {
+    case 0xd503203f: // YIELD
+    case 0xd503205f: // WFE
+    case 0xd503207f: // WFI
+    case 0xd503209f: // SEV
+    case 0xd50320bf: // SEVL
+        return true;
+    default:
+        return false;
+    }
+}
+
+}  // namespace
 
 IR::Block Translate(LocationDescriptor descriptor, MemoryReadCodeFuncType memory_read_code, TranslationOptions options) {
     const bool single_step = descriptor.SingleStepping();
 
     IR::Block block{descriptor};
-    TranslatorVisitor visitor{block, descriptor, std::move(options)};
+    TranslatorVisitor visitor{block, descriptor, options};
 
     bool should_continue = true;
     do {
         const u64 pc = visitor.ir.current_location->PC();
 
         if (const auto instruction = memory_read_code(pc)) {
-            if (auto decoder = Decode<TranslatorVisitor>(*instruction)) {
+            const bool system = options.hook_system_instructions && IsDelegatedSystemInstruction(*instruction);
+            const bool hint = options.hook_system_instructions && IsTimingHint(*instruction);
+            if ((system || hint) && pc != descriptor.PC()) {
+                // Settle the preceding guest instructions before entering the
+                // system callback at its own tick.
+                visitor.ir.SetTerm(IR::Term::LinkBlock{*visitor.ir.current_location});
+                break;
+            }
+            if (system) {
+                should_continue = visitor.RaiseException(Exception::SystemInstruction);
+            } else if (auto decoder = Decode<TranslatorVisitor>(*instruction)) {
                 should_continue = decoder->get().call(visitor, *instruction);
             } else {
                 should_continue = visitor.InterpretThisInstruction();

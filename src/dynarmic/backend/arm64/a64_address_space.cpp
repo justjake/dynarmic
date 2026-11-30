@@ -330,7 +330,9 @@ A64AddressSpace::A64AddressSpace(const A64::UserConfig& conf)
 IR::Block A64AddressSpace::GenerateIR(IR::LocationDescriptor descriptor) const {
     const auto get_code = [this](u64 vaddr) { return conf.callbacks->MemoryReadCode(vaddr); };
     IR::Block ir_block = A64::Translate(A64::LocationDescriptor{descriptor}, get_code,
-                                        {conf.define_unpredictable_behaviour, conf.wall_clock_cntpct});
+                                        {.define_unpredictable_behaviour = conf.define_unpredictable_behaviour,
+                                         .wall_clock_cntpct = conf.wall_clock_cntpct,
+                                         .hook_system_instructions = conf.hook_system_instructions});
 
     Optimization::A64CallbackConfigPass(ir_block, conf);
     if (conf.HasOptimization(OptimizationFlag::GetSetElimination) && !conf.check_halt_on_memory_access) {
@@ -555,6 +557,8 @@ EmitConfig A64AddressSpace::GetEmitConfig() {
         .tpidr_el0 = conf.tpidr_el0,
 
         .check_halt_on_memory_access = conf.check_halt_on_memory_access,
+        .state_access_ticks_offset = conf.track_memory_access && conf.enable_cycle_counting ? offsetof(A64JitState, access_ticks_remaining) : 0,
+        .state_access_pc_offset = offsetof(A64JitState, access_pc),
 
         .page_table_pointer = mcl::bit_cast<u64>(conf.page_table),
         .page_table_address_space_bits = conf.page_table_address_space_bits,
@@ -571,6 +575,8 @@ EmitConfig A64AddressSpace::GetEmitConfig() {
 
         .wall_clock_cntpct = conf.wall_clock_cntpct,
         .enable_cycle_counting = conf.enable_cycle_counting,
+        .guest_a64 = true,
+        .check_halt_at_block_entry = conf.hook_system_instructions,
 
         .always_little_endian = true,
 

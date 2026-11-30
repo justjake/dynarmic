@@ -146,6 +146,8 @@ struct EmitConfig {
     // Timing
     bool wall_clock_cntpct;
     bool enable_cycle_counting;
+    bool guest_a64 = false;
+    bool check_halt_at_block_entry = false;
 
     // Endianness
     bool always_little_endian;
