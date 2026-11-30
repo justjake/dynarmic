@@ -77,6 +77,9 @@ static void* EmitExclusiveReadCallTrampoline(oaknut::CodeGenerator& code, const 
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr) -> T {
+        if (conf.external_exclusive_monitor) {
+            return static_cast<T>(conf.callbacks->MemoryReadExclusive(vaddr, sizeof(T))[0]);
+        }
         return conf.global_monitor->ReadAndMark<T>(conf.processor_id, vaddr, [&]() -> T {
             return (conf.callbacks->*callback)(vaddr);
         });
@@ -132,6 +135,9 @@ static void* EmitExclusiveWriteCallTrampoline(oaknut::CodeGenerator& code, const
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr, T value) -> u32 {
+        if (conf.external_exclusive_monitor) {
+            return conf.callbacks->MemoryWriteExclusive(vaddr, sizeof(T), Vector{value, 0}) ? 0 : 1;
+        }
         return conf.global_monitor->DoExclusiveOperation<T>(conf.processor_id, vaddr,
                                                             [&](T expected) -> bool {
                                                                 return (conf.callbacks->*callback)(vaddr, value, expected);
@@ -215,6 +221,9 @@ static void* EmitExclusiveRead128CallTrampoline(oaknut::CodeGenerator& code, con
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr) -> Vector {
+        if (conf.external_exclusive_monitor) {
+            return conf.callbacks->MemoryReadExclusive(vaddr, 16);
+        }
         return conf.global_monitor->ReadAndMark<Vector>(conf.processor_id, vaddr, [&]() -> Vector {
             return conf.callbacks->MemoryRead128(vaddr);
         });
@@ -297,6 +306,9 @@ static void* EmitExclusiveWrite128CallTrampoline(oaknut::CodeGenerator& code, co
     oaknut::Label l_addr, l_this;
 
     auto fn = [](const A64::UserConfig& conf, A64::VAddr vaddr, Vector value) -> u32 {
+        if (conf.external_exclusive_monitor) {
+            return conf.callbacks->MemoryWriteExclusive(vaddr, 16, value) ? 0 : 1;
+        }
         return conf.global_monitor->DoExclusiveOperation<Vector>(conf.processor_id, vaddr,
                                                                  [&](Vector expected) -> bool {
                                                                      return conf.callbacks->MemoryWriteExclusive128(vaddr, value, expected);
@@ -333,7 +345,8 @@ IR::Block A64AddressSpace::GenerateIR(IR::LocationDescriptor descriptor) const {
                                         {.define_unpredictable_behaviour = conf.define_unpredictable_behaviour,
                                          .wall_clock_cntpct = conf.wall_clock_cntpct,
                                          .hook_system_instructions = conf.hook_system_instructions,
-                                         .coherent_el1_data_cache = conf.coherent_el1_data_cache});
+                                         .coherent_el1_data_cache = conf.coherent_el1_data_cache,
+                                         .external_exclusive_monitor = conf.external_exclusive_monitor});
 
     Optimization::A64CallbackConfigPass(ir_block, conf);
     const bool precise = conf.check_halt_on_memory_access;
@@ -564,6 +577,7 @@ EmitConfig A64AddressSpace::GetEmitConfig() {
         .tpidr_el0 = conf.tpidr_el0,
 
         .check_halt_on_memory_access = conf.check_halt_on_memory_access,
+        .external_exclusive_monitor = conf.external_exclusive_monitor,
         .state_access_ticks_offset = conf.track_memory_access && conf.enable_cycle_counting ? offsetof(A64JitState, access_ticks_remaining) : 0,
         .state_access_pc_offset = offsetof(A64JitState, access_pc),
 

@@ -201,8 +201,10 @@ void CallbackOnlyEmitExclusiveReadMemory(oaknut::CodeGenerator& code, EmitContex
     ctx.reg_alloc.PrepareForCall({}, args[1]);
     const bool ordered = IsOrdered(args[2].GetImmediateAccType());
 
-    code.MOV(Wscratch0, 1);
-    code.STRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
+    if (!ctx.conf.external_exclusive_monitor) {
+        code.MOV(Wscratch0, 1);
+        code.STRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
+    }
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveReadMemoryLinkTarget(bitsize));
     EmitCallbackAbortCheck(code, ctx, inst);
@@ -246,10 +248,12 @@ void CallbackOnlyEmitExclusiveWriteMemory(oaknut::CodeGenerator& code, EmitConte
     if (ordered) {
         code.DMB(oaknut::BarrierOp::ISH);
     }
-    code.MOV(W0, 1);
-    code.LDRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
-    code.CBZ(Wscratch0, end);
-    code.STRB(WZR, Xstate, ctx.conf.state_exclusive_state_offset);
+    if (!ctx.conf.external_exclusive_monitor) {
+        code.MOV(W0, 1);
+        code.LDRB(Wscratch0, Xstate, ctx.conf.state_exclusive_state_offset);
+        code.CBZ(Wscratch0, end);
+        code.STRB(WZR, Xstate, ctx.conf.state_exclusive_state_offset);
+    }
     EmitRecordAccessPosition(code, ctx, inst);
     EmitRelocation(code, ctx, ExclusiveWriteMemoryLinkTarget(bitsize));
     EmitCallbackAbortCheck(code, ctx, inst);

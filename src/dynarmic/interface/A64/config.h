@@ -116,6 +116,10 @@ struct UserCallbacks {
     virtual bool MemoryWriteExclusive64(VAddr /*vaddr*/, std::uint64_t /*value*/, std::uint64_t /*expected*/) { return false; }
     virtual bool MemoryWriteExclusive128(VAddr /*vaddr*/, Vector /*value*/, Vector /*expected*/) { return false; }
 
+    // Used when the embedder owns physical reservations and handles aliases.
+    virtual Vector MemoryReadExclusive(VAddr /*vaddr*/, std::uint32_t /*bytes*/) { return {}; }
+    virtual bool MemoryWriteExclusive(VAddr /*vaddr*/, std::uint32_t /*bytes*/, Vector /*value*/) { return false; }
+
     // If this callback returns true, the JIT will assume MemoryRead* callbacks will always
     // return the same value at any point in time for this vaddr. The JIT may use this information
     // in optimizations.
@@ -153,6 +157,8 @@ struct UserConfig {
     /// Optional arm64 halt word owned by the caller for the lifetime of the
     /// JIT. Initialise to zero and publish UserDefined reason bits atomically.
     volatile std::uint32_t* external_halt_word = nullptr;
+    /// Use the embedder's physical reservation callbacks in the arm64 JIT.
+    bool external_exclusive_monitor = false;
 
     /// This selects other optimizations than can't otherwise be disabled by setting other
     /// configuration options. This includes:

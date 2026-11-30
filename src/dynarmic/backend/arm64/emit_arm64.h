@@ -123,6 +123,7 @@ struct EmitConfig {
 
     // Memory
     bool check_halt_on_memory_access;
+    bool external_exclusive_monitor = false;
     bool timed_a32_memory = false;
     size_t state_observe_stores_offset;
     size_t state_store_guard_offset;

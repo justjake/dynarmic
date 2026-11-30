@@ -14,8 +14,8 @@
 namespace Dynarmic::A64 {
 namespace {
 
-bool IsDelegatedSystemInstruction(u32 instruction, bool coherent_el1_data_cache) {
-    if (coherent_el1_data_cache) {
+bool IsDelegatedSystemInstruction(u32 instruction, const TranslationOptions& options) {
+    if (options.coherent_el1_data_cache) {
         switch (instruction & ~31u) {
         case 0xd5087640: // DC ISW
         case 0xd5087a40: // DC CSW
@@ -38,7 +38,8 @@ bool IsDelegatedSystemInstruction(u32 instruction, bool coherent_el1_data_cache)
             return true;
         }
     }
-    return (instruction & 0x3f800000) == 0x08000000             // LDXR/STXR and pairs
+    const bool exclusive = (instruction & 0x3f800000) == 0x08000000; // LDXR/STXR and pairs
+    return (exclusive && !options.external_exclusive_monitor)
         || (instruction & 0xfffff0ff) == 0xd503305f             // CLREX
         || instruction == 0xd69f03e0                            // ERET
         || (instruction & 0xffd80000) == 0xd5080000             // SYS/SYSL
@@ -71,7 +72,7 @@ IR::Block Translate(LocationDescriptor descriptor, MemoryReadCodeFuncType memory
         const u64 pc = visitor.ir.current_location->PC();
 
         if (const auto instruction = memory_read_code(pc)) {
-            const bool system = options.hook_system_instructions && IsDelegatedSystemInstruction(*instruction, options.coherent_el1_data_cache);
+            const bool system = options.hook_system_instructions && IsDelegatedSystemInstruction(*instruction, options);
             const bool hint = options.hook_system_instructions && IsTimingHint(*instruction);
             if ((system || hint) && pc != descriptor.PC()) {
                 // Settle the preceding guest instructions before entering the
