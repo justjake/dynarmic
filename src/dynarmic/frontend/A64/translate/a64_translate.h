@@ -36,6 +36,10 @@ struct TranslationOptions {
     /// If this is true, we emit an ExceptionRaised instruction.
     bool hook_hint_instructions = true;
     bool hook_system_instructions = false;
+
+    // The embedder uses coherent RAM in EL1 without an emulated data cache.
+    // Selected clean and invalidate instructions have no data to reconcile.
+    bool coherent_el1_data_cache = false;
 };
 
 /**

@@ -273,7 +273,8 @@ private:
         IR::Block ir_block = A64::Translate(A64::LocationDescriptor{current_location}, get_code,
                                             {.define_unpredictable_behaviour = conf.define_unpredictable_behaviour,
                                          .wall_clock_cntpct = conf.wall_clock_cntpct,
-                                         .hook_system_instructions = conf.hook_system_instructions});
+                                         .hook_system_instructions = conf.hook_system_instructions,
+                                         .coherent_el1_data_cache = conf.coherent_el1_data_cache});
         Optimization::PolyfillPass(ir_block, polyfill_options);
         Optimization::A64CallbackConfigPass(ir_block, conf);
         Optimization::NamingPass(ir_block);

@@ -188,6 +188,10 @@ struct UserConfig {
     /// the next instruction, and the callback is given the original PC.
     bool hook_system_instructions = false;
 
+    // The embedder uses coherent RAM in EL1 without an emulated data cache.
+    // Selected clean and invalidate instructions have no data to reconcile.
+    bool coherent_el1_data_cache = false;
+
     /// Counter-timer frequency register. The value of the register is not interpreted by
     /// dynarmic.
     std::uint32_t cntfrq_el0 = 600000000;
