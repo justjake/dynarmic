@@ -34,6 +34,14 @@ public:
      */
     HaltReason Run();
 
+    /// Inspect the current cached block without translating code.
+    std::uint64_t LocalBlockInstructions();
+
+    /// Run cached blocks with only core-local architectural effects.
+    /// Recheck the first block after cache invalidation and set the callback's
+    /// budget to maximum. A block with other effects is never entered.
+    bool RunLocalBlocks(std::uint64_t maximum, std::uint64_t& callback_budget);
+
     /**
      * Step the emulated CPU for one instruction.
      * Cannot be recursively called.

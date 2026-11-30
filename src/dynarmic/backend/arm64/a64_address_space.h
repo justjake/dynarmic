@@ -19,6 +19,8 @@ public:
 
     IR::Block GenerateIR(IR::LocationDescriptor) const override;
 
+    const EmittedBlockInfo* FindLocalBlock(IR::LocationDescriptor descriptor);
+
     void InvalidateCacheRanges(const boost::icl::interval_set<u64>& ranges);
 
 protected:

@@ -26,6 +26,7 @@ struct A64JitState {
 
     u32 fpsr = 0;
     u32 fpcr = 0;
+    u32 local_only = 0;
 
     u64 access_pc = 0;
     u64 access_ticks_remaining = 0;

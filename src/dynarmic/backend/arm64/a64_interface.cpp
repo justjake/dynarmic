@@ -45,6 +45,31 @@ struct Jit::Impl final {
         return hr;
     }
 
+    u64 LocalBlockInstructions() {
+        const auto* block = current_address_space.FindLocalBlock(current_state.GetLocationDescriptor());
+        return block ? block->local_instructions : 0;
+    }
+
+    bool RunLocalBlocks(u64 maximum, u64& callback_budget) {
+        ASSERT(!is_executing);
+        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(halt_reason)));
+        const auto* block = current_address_space.FindLocalBlock(current_state.GetLocationDescriptor());
+        if (!block || block->local_instructions > maximum) {
+            return false;
+        }
+
+        callback_budget = maximum;
+        current_state.local_only = 1;
+        is_executing = true;
+        SCOPE_EXIT {
+            current_state.local_only = 0;
+            is_executing = false;
+        };
+        const auto halt = core.RunBlock(current_address_space, current_state, halt_reason, block->entry_point);
+        PerformRequestedCacheInvalidation(halt);
+        return true;
+    }
+
     HaltReason Step() {
         ASSERT(!is_executing);
         PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(halt_reason)));
@@ -210,6 +235,14 @@ Jit::~Jit() = default;
 
 HaltReason Jit::Run() {
     return impl->Run();
+}
+
+std::uint64_t Jit::LocalBlockInstructions() {
+    return impl->LocalBlockInstructions();
+}
+
+bool Jit::RunLocalBlocks(std::uint64_t maximum, std::uint64_t& callback_budget) {
+    return impl->RunLocalBlocks(maximum, callback_budget);
 }
 
 HaltReason Jit::Step() {

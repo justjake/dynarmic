@@ -338,6 +338,14 @@ HaltReason Jit::Run() {
     return impl->Run();
 }
 
+std::uint64_t Jit::LocalBlockInstructions() {
+    return 0;
+}
+
+bool Jit::RunLocalBlocks(std::uint64_t, std::uint64_t&) {
+    return false;
+}
+
 HaltReason Jit::Step() {
     return impl->Step();
 }

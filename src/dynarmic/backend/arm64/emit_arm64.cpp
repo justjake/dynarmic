@@ -283,11 +283,34 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
     const auto location = block.Location();
     const bool single_step = conf.guest_a64 ? A64::LocationDescriptor{location}.SingleStepping()
                                             : A32::LocationDescriptor{location}.SingleStepping();
-    const auto check_entry = [&](u64 cost) {
+    const bool supports_local = conf.guest_a64 && conf.check_halt_at_block_entry
+                             && conf.enable_cycle_counting && !conf.fastmem_pointer && !single_step;
+    if (supports_local && block.GetCondition() == IR::Cond::AL) {
+        ebi.local_instructions = block.CycleCount();
+        for (const auto& inst : block) {
+            const auto op = inst.GetOpcode();
+            const bool local_state = inst.WritesToCoreRegister() || inst.WritesToCPSR()
+                                  || inst.WritesToFPCR() || inst.WritesToFPSR()
+                                  || inst.IsSetCheckBitOperation() || op == IR::Opcode::PushRSB;
+            if (inst.IsMemoryReadOrWrite() || op == IR::Opcode::A64GetCNTPCT
+                || op == IR::Opcode::LoadHostU32 || op == IR::Opcode::Breakpoint
+                || (inst.MayHaveSideEffects() && !local_state)) {
+                ebi.local_instructions = 0;
+                break;
+            }
+        }
+    }
+
+    // Reject linked nonlocal targets before they can retire any instructions.
+    const bool check_local = supports_local && ebi.local_instructions == 0;
+    const auto check_entry = [&](u64 cost, bool local_guard) {
         const bool budget = conf.enable_cycle_counting && !single_step && cost != 0;
         const bool halt = conf.check_halt_at_block_entry && !single_step;
-        if (!budget && !halt) return;
+        if (!budget && !halt && !local_guard) return;
         oaknut::Label refused, fits;
+        if (local_guard) {
+            code.CBNZ(Xfastmem.toW(), refused);
+        }
         if (budget) {
             code.CMP(Xticks, cost);
             if (halt) code.B(LT, refused);
@@ -315,14 +338,14 @@ EmittedBlockInfo EmitArm64(oaknut::CodeGenerator& code, IR::Block block, const E
         oaknut::Label pass;
 
         pass = conf.emit_cond(code, ctx, ctx.block.GetCondition());
-        check_entry(ctx.block.ConditionFailedCycleCount());
+        check_entry(ctx.block.ConditionFailedCycleCount(), check_local);
         EmitAddCycles(code, ctx, ctx.block.ConditionFailedCycleCount());
         conf.emit_condition_failed_terminal(code, ctx);
 
         code.l(pass);
     }
 
-    check_entry(block.CycleCount());
+    check_entry(block.CycleCount(), check_local);
     for (auto iter = block.begin(); iter != block.end(); ++iter) {
         IR::Inst* inst = &*iter;
 

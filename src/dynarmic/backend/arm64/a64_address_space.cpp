@@ -371,6 +371,14 @@ void A64AddressSpace::InvalidateCacheRanges(const boost::icl::interval_set<u64>&
     InvalidateBasicBlocks(block_ranges.InvalidateRanges(ranges));
 }
 
+const EmittedBlockInfo* A64AddressSpace::FindLocalBlock(IR::LocationDescriptor descriptor) {
+    const auto entry = Get(descriptor);
+    if (const auto it = block_infos.find(entry); it != block_infos.end() && it->second.local_instructions != 0) {
+        return &it->second;
+    }
+    return nullptr;
+}
+
 void A64AddressSpace::EmitPrelude() {
     using namespace oaknut::util;
 
@@ -434,6 +442,8 @@ void A64AddressSpace::EmitPrelude() {
         }
         if (conf.fastmem_pointer) {
             code.MOV(Xfastmem, *conf.fastmem_pointer);
+        } else if (conf.hook_system_instructions && conf.enable_cycle_counting) {
+            code.LDR(Xfastmem.toW(), Xstate, offsetof(A64JitState, local_only));
         }
 
         if (conf.HasOptimization(OptimizationFlag::ReturnStackBuffer)) {
@@ -518,10 +528,18 @@ void A64AddressSpace::EmitPrelude() {
         code.MOV(X1, Xstate);
         code.LDR(Xscratch0, l_addr);
         code.BLR(Xscratch0);
+        if (conf.hook_system_instructions && conf.enable_cycle_counting && !conf.fastmem_pointer) {
+            code.CBZ(X0, return_from_run_code);
+        }
         code.BR(X0);
 
         const auto fn = [](A64AddressSpace& self, A64JitState& context) -> CodePtr {
-            return self.GetOrEmit(context.GetLocationDescriptor());
+            const auto location = context.GetLocationDescriptor();
+            if (context.local_only) {
+                const auto* block = self.FindLocalBlock(location);
+                return block ? block->entry_point : nullptr;
+            }
+            return self.GetOrEmit(location);
         };
 
         code.align(8);
