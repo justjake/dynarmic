@@ -246,6 +246,8 @@ struct UserConfig {
     /// The local revision describes the installed slots. The shared revision
     /// is read with acquire ordering after each direct store. On mismatch the
     /// callback must report the completed store and refresh the writable slots.
+    /// With page-relative offsets, writable entries must use aligned 4 KiB
+    /// backing pages. Misaligned scalar stores then take the memory callback.
     const std::uint64_t* page_table_write_revision = nullptr;
     const void* page_table_watch_revision = nullptr;
     /// Determines what happens if the guest accesses an entry that is off the end of the

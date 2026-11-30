@@ -309,11 +309,18 @@ void EmitDetectMisalignedVAddr(oaknut::CodeGenerator& code, EmitContext& ctx, oa
 // Address to read/write = [ret0 + ret1], ret0 is always Xscratch0 and ret1 is either Xaddr or Xscratch1
 // Trashes NZCV
 template<size_t bitsize>
-std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::CodeGenerator& code, EmitContext& ctx, oaknut::XReg Xaddr, const SharedLabel& fallback, bool write = false) {
+std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::CodeGenerator& code, EmitContext& ctx, oaknut::XReg Xaddr, const SharedLabel& fallback, bool write = false, bool aligned_store = false) {
     const size_t valid_page_index_bits = ctx.conf.page_table_address_space_bits - page_bits;
     const size_t unused_top_bits = 64 - ctx.conf.page_table_address_space_bits;
 
-    EmitDetectMisalignedVAddr<bitsize>(code, ctx, Xaddr, fallback);
+    if (aligned_store) {
+        if constexpr (bitsize > 8) {
+            code.TST(Xaddr, bitsize / 8 - 1);
+            code.B(NE, *fallback);
+        }
+    } else {
+        EmitDetectMisalignedVAddr<bitsize>(code, ctx, Xaddr, fallback);
+    }
 
     if (ctx.conf.silently_mirror_page_table || unused_top_bits == 0) {
         code.UBFX(Xscratch0, Xaddr, page_bits, valid_page_index_bits);
@@ -567,14 +574,19 @@ void InlinePageTableEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ct
         code.LDRB(Wscratch0, Xscratch0);
         code.CBNZ(Wscratch0, *fallback);
     }
-    const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback, true);
-    EmitMemoryStr<bitsize>(code, Rvalue->index(), Xbase, Xoffset, ordered);
+    const bool release_for_watch = bitsize <= 64 && ctx.conf.page_table_watch_revision != 0
+                                && !ctx.conf.absolute_offset_page_table;
+    const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback, true, release_for_watch);
+    EmitMemoryStr<bitsize>(code, Rvalue->index(), Xbase, Xoffset, ordered || release_for_watch);
 
     if (ctx.conf.page_table_watch_revision != 0) {
         const auto observed = GenSharedLabel();
-        // Order the RAM store before observing watch publication. Watchers
-        // publish their revision before rereading the bytes they translate.
-        code.DMB(oaknut::BarrierOp::ISH);
+        // LDAR orders itself after the preceding STLR, even at a different
+        // address. Other store forms need a DMB before the revision check.
+        // Watchers publish the revision before rereading the translated bytes.
+        if (!release_for_watch) {
+            code.DMB(oaknut::BarrierOp::ISH);
+        }
         code.MOV(Xscratch0, ctx.conf.page_table_watch_revision);
         code.LDAR(Xscratch0, Xscratch0);
         code.MOV(Xscratch1, ctx.conf.page_table_write_revision);
