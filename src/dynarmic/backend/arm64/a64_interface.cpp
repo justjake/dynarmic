@@ -26,18 +26,19 @@ struct Jit::Impl final {
     Impl(Jit*, A64::UserConfig conf)
             : conf(conf)
             , current_address_space(conf)
-            , core(conf) {}
+            , core(conf)
+            , halt_reason(conf.external_halt_word ? conf.external_halt_word : &local_halt_word) {}
 
     HaltReason Run() {
         ASSERT(!is_executing);
-        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(&halt_reason)));
+        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(halt_reason)));
 
         is_executing = true;
         SCOPE_EXIT {
             is_executing = false;
         };
 
-        HaltReason hr = core.Run(current_address_space, current_state, &halt_reason);
+        HaltReason hr = core.Run(current_address_space, current_state, halt_reason);
 
         PerformRequestedCacheInvalidation(hr);
 
@@ -46,14 +47,14 @@ struct Jit::Impl final {
 
     HaltReason Step() {
         ASSERT(!is_executing);
-        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(&halt_reason)));
+        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(halt_reason)));
 
         is_executing = true;
         SCOPE_EXIT {
             is_executing = false;
         };
 
-        HaltReason hr = core.Step(current_address_space, current_state, &halt_reason);
+        HaltReason hr = core.Step(current_address_space, current_state, halt_reason);
 
         PerformRequestedCacheInvalidation(hr);
 
@@ -77,11 +78,11 @@ struct Jit::Impl final {
     }
 
     void HaltExecution(HaltReason hr) {
-        Atomic::Or(&halt_reason, static_cast<u32>(hr));
+        Atomic::Or(halt_reason, static_cast<u32>(hr));
     }
 
     void ClearHalt(HaltReason hr) {
-        Atomic::And(&halt_reason, ~static_cast<u32>(hr));
+        Atomic::And(halt_reason, ~static_cast<u32>(hr));
     }
 
     std::uint64_t PC() const {
@@ -192,7 +193,8 @@ private:
     A64AddressSpace current_address_space;
     A64Core core;
 
-    volatile u32 halt_reason = 0;
+    volatile u32 local_halt_word = 0;
+    volatile u32* const halt_reason;
 
     std::mutex invalidation_mutex;
     boost::icl::interval_set<u64> invalid_cache_ranges;

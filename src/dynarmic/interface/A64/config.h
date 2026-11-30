@@ -147,6 +147,9 @@ struct UserConfig {
 
     size_t processor_id = 0;
     ExclusiveMonitor* global_monitor = nullptr;
+    /// Optional arm64 halt word owned by the caller for the lifetime of the
+    /// JIT. Initialise to zero and publish UserDefined reason bits atomically.
+    volatile std::uint32_t* external_halt_word = nullptr;
 
     /// This selects other optimizations than can't otherwise be disabled by setting other
     /// configuration options. This includes:
