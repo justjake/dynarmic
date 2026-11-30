@@ -11,6 +11,7 @@ namespace {
 
 constexpr std::uint32_t daif = 0x3c0;
 constexpr std::uint32_t nzcv = 0xf0000000;
+constexpr std::uint32_t pan = 1 << 22;
 constexpr std::uint32_t mode_mask = 0x1f;
 constexpr std::uint32_t el_mask = 0xc;
 
@@ -26,7 +27,7 @@ std::uint32_t SystemState::Pstate(const Jit& jit) const {
 
 bool SystemState::SetPstate(Jit& jit, std::uint32_t pstate) {
     const auto mode = pstate & mode_mask;
-    if ((mode != 0 && mode != 4 && mode != 5) || (pstate & ~(daif | nzcv | mode_mask))) {
+    if ((mode != 0 && mode != 4 && mode != 5) || (pstate & ~(daif | nzcv | pan | mode_mask))) {
         return false;
     }
     const auto old_bank = StackBank();
