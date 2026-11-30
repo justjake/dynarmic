@@ -294,7 +294,36 @@ std::pair<oaknut::XReg, oaknut::XReg> InlinePageTableEmitVAddrLookup(oaknut::Cod
 
     code.LDR(Xscratch0, Xpagetable, Xscratch0, LSL, 3);
 
-    if (write && ctx.conf.page_table_pointer_mask_bits == 1) {
+    if (write && ctx.conf.code_watch_pages != 0 && bitsize <= 64) {
+        const auto watched = GenSharedLabel(), direct = GenSharedLabel();
+        code.TBNZ(Xscratch0, 0, *watched);
+        code.l(*direct);
+        ctx.deferred_emits.emplace_back([&code, address = Xaddr, table = ctx.conf.code_watch_pages,
+                                        watched, direct, fallback] {
+            code.l(*watched);
+            // Read-only pages have bit 0 alone. A guarded page also has bit 1.
+            code.TBZ(Xscratch0, 1, *fallback);
+            if constexpr (bitsize > 8) {
+                code.TST(address, bitsize / 8 - 1);
+                code.B(NE, *fallback);
+            }
+            code.UBFX(Xscratch2, address, 12, 20);
+            code.MOV(Xscratch1, table);
+            code.LDR(Xscratch1, Xscratch1, Xscratch2, LSL, 3);
+            code.UBFX(Xscratch2, address, 8, 4);
+            code.ADD(Xscratch1, Xscratch1, Xscratch2, LSL, 3);
+            code.LDAR(Xscratch1, Xscratch1);
+            code.UBFX(Xscratch2, address, 2, 6);
+            code.LSRV(Xscratch1, Xscratch1, Xscratch2);
+            if constexpr (bitsize == 64) {
+                code.TST(Xscratch1, 3);
+                code.B(NE, *fallback);
+            } else {
+                code.TBNZ(Xscratch1, 0, *fallback);
+            }
+            code.B(*direct);
+        });
+    } else if (write && (ctx.conf.page_table_pointer_mask_bits == 1 || ctx.conf.code_watch_pages != 0)) {
         code.TBNZ(Xscratch0, 0, *fallback);
     }
 

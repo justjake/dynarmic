@@ -181,6 +181,11 @@ struct UserConfig {
     static constexpr std::size_t PAGE_BITS = 12;
     static constexpr std::size_t NUM_PAGE_TABLE_ENTRIES = 1 << (32 - PAGE_BITS);
     std::array<std::uint8_t*, NUM_PAGE_TABLE_ENTRIES>* page_table = nullptr;
+
+    /// Optional ARM64 store guards for page-table pointers with both low bits
+    /// set. Indexed by guest page. Each non-null entry points to 16 live
+    /// 64-bit bitmap words, with one bit per 4-byte word in the backing page.
+    const std::uint64_t* const* code_watch_pages = nullptr;
     /// Determines if the pointer in the page_table shall be offseted locally or globally.
     /// 'false' will access page_table[addr >> bits][addr & mask]
     /// 'true'  will access page_table[addr >> bits][addr]
