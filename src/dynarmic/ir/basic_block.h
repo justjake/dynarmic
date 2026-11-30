@@ -100,6 +100,10 @@ public:
     LocationDescriptor Location() const;
     /// Gets the end location for this basic block.
     LocationDescriptor EndLocation() const;
+
+    /// Guest ticks before this Thumb block's one trailing scalar access.
+    std::optional<size_t> ThumbAccessPrefix() const { return thumb_access_prefix; }
+    void SetThumbAccessPrefix(size_t prefix) { thumb_access_prefix = prefix; }
     /// Sets the end location for this basic block.
     void SetEndLocation(const LocationDescriptor& descriptor);
 
@@ -144,6 +148,7 @@ private:
     LocationDescriptor location;
     /// Description of the end location of this block
     LocationDescriptor end_location;
+    std::optional<size_t> thumb_access_prefix;
     /// Conditional to pass in order to execute this block
     Cond cond;
     /// Block to execute next if `cond` did not pass.

@@ -155,6 +155,21 @@ void EmitA32ConditionFailedTerminal(oaknut::CodeGenerator& code, EmitContext& ct
     EmitA32Terminal(code, ctx, IR::Term::LinkBlock{ctx.block.ConditionFailedLocation()}, location.SetSingleStepping(false), location.SingleStepping());
 }
 
+std::optional<u64> A32AccessPrefix(const EmitContext& ctx, const IR::Inst* inst) {
+    const A32::LocationDescriptor start{ctx.block.Location()};
+    const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
+    if (start.SingleStepping()) {
+        return std::nullopt;
+    }
+    if (!start.TFlag()) {
+        return (here.PC() - start.PC()) / 4;
+    }
+    if (here.PC() == start.PC()) {
+        return 0;
+    }
+    return ctx.block.ThumbAccessPrefix();
+}
+
 void EmitA32CheckMemoryAbort(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst, oaknut::Label& end) {
     if (!ctx.conf.check_halt_on_memory_access) {
         return;
@@ -166,10 +181,8 @@ void EmitA32CheckMemoryAbort(oaknut::CodeGenerator& code, EmitContext& ctx, IR::
     code.TST(Wscratch0, static_cast<u32>(HaltReason::MemoryAbort));
     code.B(EQ, end);
     EmitSetUpperLocationDescriptor(code, ctx, current_location, ctx.block.Location());
-    const A32::LocationDescriptor start{ctx.block.Location()};
-    if (ctx.conf.enable_cycle_counting && !start.SingleStepping() && !start.TFlag()) {
-        const auto prefix = (current_location.PC() - start.PC()) / 4;
-        if (prefix != 0) code.SUB(Xticks, Xticks, prefix);
+    if (const auto prefix = A32AccessPrefix(ctx, inst).value_or(0); ctx.conf.enable_cycle_counting && prefix != 0) {
+        code.SUB(Xticks, Xticks, prefix);
     }
     code.MOV(Wscratch0, current_location.PC());
     code.STR(Wscratch0, Xstate, offsetof(A32JitState, regs) + sizeof(u32) * 15);

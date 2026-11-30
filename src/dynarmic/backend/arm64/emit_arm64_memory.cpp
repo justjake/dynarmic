@@ -133,7 +133,7 @@ LinkTarget ExclusiveWriteMemoryLinkTarget(size_t bitsize) {
 // Record the accessing instruction's PC and the ticks remaining before it,
 // for an embedder that serves the access at its exact position. Ticks are
 // charged at block end, so the instructions before it in the block are
-// subtracted; a Thumb prefix has no fixed width and is reported unknown.
+// subtracted. Thumb fusion records the prefix during translation.
 static void EmitRecordAccessPosition(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     if (ctx.conf.state_access_ticks_offset == 0) {
         return;
@@ -152,12 +152,12 @@ static void EmitRecordAccessPosition(oaknut::CodeGenerator& code, EmitContext& c
         code.STR(Xscratch0, Xstate, ctx.conf.state_access_pc_offset);
         return;
     }
-    const A32::LocationDescriptor start{ctx.block.Location()};
     const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
-    if (start.SingleStepping() || (start.TFlag() && here.PC() != start.PC())) {
+    const auto prefix = A32AccessPrefix(ctx, inst);
+    if (!prefix) {
         code.MOV(Xscratch0, ~u64(0));
-    } else if (const u64 prefix = start.TFlag() ? 0 : (here.PC() - start.PC()) / 4; prefix != 0) {
-        code.SUB(Xscratch0, Xticks, prefix);
+    } else if (*prefix != 0) {
+        code.SUB(Xscratch0, Xticks, *prefix);
     } else {
         code.MOV(Xscratch0, Xticks);
     }
@@ -527,9 +527,7 @@ void InlinePageTableEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx
         code.MOV(Xscratch0, Xaddr);
         if constexpr (bitsize == 32) {
             if (ctx.conf.timed_a32_memory) {
-                const A32::LocationDescriptor start{ctx.block.Location()};
-                const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
-                const auto prefix = start.SingleStepping() || start.TFlag() ? 0 : (here.PC() - start.PC()) / 4;
+                const auto prefix = A32AccessPrefix(ctx, inst).value_or(0);
                 code.MOV(Xscratch1, prefix);
             }
         }
@@ -698,9 +696,7 @@ void FastmemEmitReadMemory(oaknut::CodeGenerator& code, EmitContext& ctx, IR::In
         code.MOV(Xscratch0, Xaddr);
         if constexpr (bitsize == 32) {
             if (ctx.conf.timed_a32_memory) {
-                const A32::LocationDescriptor start{ctx.block.Location()};
-                const A32::LocationDescriptor here{IR::LocationDescriptor{inst->GetArg(0).GetU64()}};
-                const auto prefix = start.SingleStepping() || start.TFlag() ? 0 : (here.PC() - start.PC()) / 4;
+                const auto prefix = A32AccessPrefix(ctx, inst).value_or(0);
                 code.MOV(Xscratch1, prefix);
             }
         }
