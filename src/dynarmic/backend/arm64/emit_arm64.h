@@ -68,6 +68,7 @@ enum class LinkTarget {
     WrappedWriteMemory32,
     WrappedWriteMemory64,
     WrappedWriteMemory128,
+    ObservedWriteMemory,
     ExclusiveWriteMemory8,
     ExclusiveWriteMemory16,
     ExclusiveWriteMemory32,
@@ -132,6 +133,8 @@ struct EmitConfig {
     size_t page_table_address_space_bits;
     int page_table_pointer_mask_bits;
     u64 code_watch_pages = 0;
+    u64 page_table_write_revision = 0;
+    u64 page_table_watch_revision = 0;
     bool silently_mirror_page_table;
     bool absolute_offset_page_table;
     u8 detect_misaligned_access_via_page_table;

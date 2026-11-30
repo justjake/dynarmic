@@ -120,6 +120,7 @@ protected:
         void* wrapped_write_memory_32;
         void* wrapped_write_memory_64;
         void* wrapped_write_memory_128;
+        void* observed_write_memory;
         void* exclusive_write_memory_8;
         void* exclusive_write_memory_16;
         void* exclusive_write_memory_32;

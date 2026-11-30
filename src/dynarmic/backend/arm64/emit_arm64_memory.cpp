@@ -566,6 +566,26 @@ void InlinePageTableEmitWriteMemory(oaknut::CodeGenerator& code, EmitContext& ct
     const auto [Xbase, Xoffset] = InlinePageTableEmitVAddrLookup<bitsize>(code, ctx, Xaddr, fallback, true);
     EmitMemoryStr<bitsize>(code, Rvalue->index(), Xbase, Xoffset, ordered);
 
+    if (ctx.conf.page_table_watch_revision != 0) {
+        const auto observed = GenSharedLabel();
+        // Order the RAM store before observing watch publication. Watchers
+        // publish their revision before rereading the bytes they translate.
+        code.DMB(oaknut::BarrierOp::ISH);
+        code.MOV(Xscratch0, ctx.conf.page_table_watch_revision);
+        code.LDAR(Xscratch0, Xscratch0);
+        code.MOV(Xscratch1, ctx.conf.page_table_write_revision);
+        code.LDR(Xscratch1, Xscratch1);
+        code.CMP(Xscratch0, Xscratch1);
+        code.B(NE, *observed);
+        ctx.deferred_emits.emplace_back([&code, &ctx, address = *Xaddr, observed, end] {
+            code.l(*observed);
+            code.MOV(Xscratch0, address);
+            code.MOV(Xscratch1, bitsize / 8);
+            EmitRelocation(code, ctx, LinkTarget::ObservedWriteMemory);
+            code.B(*end);
+        });
+    }
+
     ctx.deferred_emits.emplace_back([&code, &ctx, inst, Xaddr = *Xaddr, Rvalue = *Rvalue, ordered, fallback, end] {
         code.l(*fallback);
         EmitRecordAccessPosition(code, ctx, inst);

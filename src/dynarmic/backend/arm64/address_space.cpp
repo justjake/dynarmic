@@ -222,6 +222,9 @@ void AddressSpace::Link(const EmittedBlockInfo& block_info) {
         case LinkTarget::WrappedWriteMemory128:
             c.BL(prelude_info.wrapped_write_memory_128);
             break;
+        case LinkTarget::ObservedWriteMemory:
+            c.BL(prelude_info.observed_write_memory);
+            break;
         case LinkTarget::ExclusiveWriteMemory8:
             c.BL(prelude_info.exclusive_write_memory_8);
             break;

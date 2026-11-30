@@ -106,6 +106,8 @@ struct UserCallbacks {
     virtual void MemoryWrite32(VAddr vaddr, std::uint32_t value) = 0;
     virtual void MemoryWrite64(VAddr vaddr, std::uint64_t value) = 0;
     virtual void MemoryWrite128(VAddr vaddr, Vector value) = 0;
+    /// Report a completed page-table store that raced watch publication.
+    virtual void MemoryWriteObserved(VAddr /*vaddr*/, std::uint32_t /*bytes*/) {}
 
     // Writes through these callbacks may not be aligned.
     virtual bool MemoryWriteExclusive8(VAddr /*vaddr*/, std::uint8_t /*value*/, std::uint8_t /*expected*/) { return false; }
@@ -228,6 +230,12 @@ struct UserConfig {
     /// same integer and update the pointer attribute pair atomically.
     /// If the configured value is 3, all pointers will be forcefully aligned to 8 bytes.
     int page_table_pointer_mask_bits = 0;
+    /// Optional host revision words for detecting new watches on writable pages.
+    /// The local revision describes the installed slots. The shared revision
+    /// is read with acquire ordering after each direct store. On mismatch the
+    /// callback must report the completed store and refresh the writable slots.
+    const std::uint64_t* page_table_write_revision = nullptr;
+    const void* page_table_watch_revision = nullptr;
     /// Determines what happens if the guest accesses an entry that is off the end of the
     /// page table. If true, Dynarmic will silently mirror page_table's address space. If
     /// false, accessing memory outside of page_table bounds will result in a call to the
